@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Browser;
+using Avalonia.Media;
 using Nomad.Mobile;
 using Nomad.Mobile.Hub;
 using Nomad.Mobile.ViewModels;
@@ -32,6 +33,17 @@ internal static class Program
 
         await BuildAvaloniaApp()
             .WithInterFont()
+            .With(new FontManagerOptions
+            {
+                DefaultFamilyName = "fonts:Inter#Inter",
+                FontFallbacks =
+                [
+                    new FontFallback
+                    {
+                        FontFamily = new FontFamily("avares://Nomad.Mobile.Browser/Assets/Fonts#Noto Sans SC"),
+                    },
+                ],
+            })
             .StartBrowserAppAsync("out");
 
         BrowserInterop.HideLoading();

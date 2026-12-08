@@ -279,7 +279,7 @@ public sealed class MarkdownBlock : ContentControl
         QuoteBlock quote => Quote(quote, depth),
         Table table => TableBlock(table),
         ThematicBreakBlock => new Border { Height = 1, Background = _borderBrush, Margin = new Thickness(0, 6) },
-        HtmlBlock html => new TranscriptSelectableTextBlock
+        HtmlBlock html => new TextBlock
         {
             Text = html.Lines.ToString().TrimEnd(),
             TextWrapping = TextWrapping.Wrap,
@@ -289,7 +289,7 @@ public sealed class MarkdownBlock : ContentControl
         },
         LinkReferenceDefinitionGroup => null,
         ContainerBlock container => Stack(container, depth, quoted),
-        LeafBlock leaf => new TranscriptSelectableTextBlock
+        LeafBlock leaf => new TextBlock
         {
             Text = leaf.Lines.ToString(),
             TextWrapping = TextWrapping.Wrap,

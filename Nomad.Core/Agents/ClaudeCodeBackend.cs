@@ -39,6 +39,11 @@ public sealed class ClaudeCodeBackend : IAgentBackend, ISteerableBackend
     private readonly ConcurrentDictionary<string, byte> _subagentServerCalls = new();
 
     /// <summary>
+    /// The CLI's permission mode as last set or reported: in bypassPermissions the prompts it still sends are allowed unasked.
+    /// </summary>
+    private volatile string? _permissionMode;
+
+    /// <summary>
     /// Whether the conversation already has a prompt (sent here, or in the transcript it resumes): later ones get the new-task
     /// reminder.
     /// </summary>
@@ -101,6 +106,7 @@ public sealed class ClaudeCodeBackend : IAgentBackend, ISteerableBackend
         };
 
         SessionId = options.ForkSession ? null : options.ResumeSessionId;
+        _permissionMode = options.PermissionMode;
         _prompted = !string.IsNullOrWhiteSpace(options.ResumeSessionId);
         _suggestNewChats = options.SuggestNewChats;
         _sessionServer = new NomadSessionServer(options.WorkingDirectory, options.ChatKey, options.SuggestNewChats);
@@ -315,11 +321,25 @@ public sealed class ClaudeCodeBackend : IAgentBackend, ISteerableBackend
         var response = await SendControlAsync(new OutgoingControlPayload { Subtype = "set_permission_mode", Mode = mode }, cancellationToken).ConfigureAwait(false);
         if (response?.Subtype == "success")
         {
+            _permissionMode = mode;
             Raise(new PermissionModeChangedEvent(mode));
+            await AllowPendingOnBypassAsync(cancellationToken).ConfigureAwait(false);
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// After a switch to bypassPermissions, allows the prompts still waiting on the user and takes their cards away.
+    /// </summary>
+    private async Task AllowPendingOnBypassAsync(CancellationToken cancellationToken)
+    {
+        foreach (var request in _pendingPermissions.Values.Where(r => BypassesPrompt(r.ToolName)).ToList())
+        {
+            await RespondAsync(request, new PermissionDecision(PermissionChoice.Allow, null, null), cancellationToken).ConfigureAwait(false);
+            Raise(new PermissionCancelledEvent(request.RequestId));
+        }
     }
 
     public async Task<bool> SetEffortAsync(string? effort, CancellationToken cancellationToken = default)
@@ -614,6 +634,8 @@ public sealed class ClaudeCodeBackend : IAgentBackend, ISteerableBackend
                     SessionId = system.SessionId;
                 }
 
+                if (!string.IsNullOrEmpty(system.PermissionMode)) _permissionMode = system.PermissionMode;
+
                 Raise(new SessionStartedEvent(
                     system.SessionId ?? SessionId ?? "",
                     system.Model,
@@ -626,6 +648,7 @@ public sealed class ClaudeCodeBackend : IAgentBackend, ISteerableBackend
             case "status":
                 if (!string.IsNullOrEmpty(system.PermissionMode))
                 {
+                    _permissionMode = system.PermissionMode;
                     Raise(new PermissionModeChangedEvent(system.PermissionMode));
                 }
 
@@ -957,6 +980,13 @@ public sealed class ClaudeCodeBackend : IAgentBackend, ISteerableBackend
             return;
         }
 
+        if (body.Subtype == "can_use_tool" && BypassesPrompt(body.ToolName) && _cli is { } bypassCli)
+        {
+            _ = WriteSafeAsync(bypassCli, CliProtocol.PermissionResponse(requestId,
+                new PermissionResultPayload { Behavior = "allow", UpdatedInput = body.Input, ToolUseId = body.ToolUseId }));
+            return;
+        }
+
         if (body.Subtype == "can_use_tool" && body.ToolName is not null)
         {
             var request = new PermissionRequest
@@ -985,6 +1015,14 @@ public sealed class ClaudeCodeBackend : IAgentBackend, ISteerableBackend
             _ = WriteSafeAsync(cli, CliProtocol.ErrorResponse(requestId, $"Unsupported control request subtype: {body.Subtype}"));
         }
     }
+
+    /// <summary>
+    /// Whether a prompt for this tool is allowed unasked: in bypassPermissions the CLI still asks about some commands (its
+    /// bypass-immune safety checks), and Bypass in Nomad means never asking. Questions and leaving plan mode still go to the user.
+    /// </summary>
+    private bool BypassesPrompt(string? toolName) =>
+        _permissionMode == "bypassPermissions" &&
+        toolName is not null and not "AskUserQuestion" and not "ExitPlanMode";
 
     private async Task HandleFolderMessageAsync(string requestId, JsonElement message)
     {

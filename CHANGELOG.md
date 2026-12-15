@@ -3,6 +3,13 @@
 Released with tags `v<version>` by `.github/workflows/release.yml`, which needs a non-empty `## v<version>` section here.
 Newest first: the newest heading is also the version of local builds (`Directory.Build.props`).
 
+## v4.3.0
+
+- Desktop: a whip, as an easter egg (Settings › Appearance › Whip, off by default). It hangs beside the chat: drag it off its peg and swing it, and every crack tells the agent to work faster.
+- Desktop: an image a tool returns with every result (a connector's logo) is shown once per turn, not under each result.
+- Desktop: the transcript no longer moves as its images load: each takes its height from the image's header before it is loaded.
+- Desktop: in Bypass permissions mode the prompts Claude Code still sends are allowed without asking, and so are the ones waiting when you switch to it.
+
 ## v4.2.0
 
 - Desktop: Settings has a search field (Ctrl+F there) that shows the matching settings of every page, under their page and section.

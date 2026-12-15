@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -367,6 +367,7 @@ public sealed partial class SessionViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanShowFiles))]
     [NotifyPropertyChangedFor(nameof(CanSwitchBackend), nameof(BackendToolTip))]
     [NotifyPropertyChangedFor(nameof(IsFolderMissing))]
+    [NotifyPropertyChangedFor(nameof(ShowWhip))]
     public partial bool IsNew { get; set; } = true;
 
     [ObservableProperty]
@@ -3094,7 +3095,15 @@ public sealed partial class SessionViewModel : ObservableObject
         ComposerText = "";
         Attachments.Clear();
         OnAttachmentsChanged();
+        await SendTypedAsync(text, images);
+    }
 
+    /// <summary>
+    /// Sends a prompt as the composer does, whatever the agent is doing: into the turn it is running, into the queue, or as a
+    /// turn of its own.
+    /// </summary>
+    private async Task SendTypedAsync(string text, IReadOnlyList<Attachment> images)
+    {
         // While the agent works, a prompt goes straight in and it reads it at its next step; with OpenCode, or for Ctrl+Enter,
         // it waits its turn (above the composer, with "Send now").
         if (IsTurnRunning)
@@ -3931,6 +3940,7 @@ public sealed partial class SessionViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowComposer))]
+    [NotifyPropertyChangedFor(nameof(ShowWhip))]
     public partial bool IsPhoneSession { get; set; }
 
     public bool ShowComposer => !IsPhoneSession;

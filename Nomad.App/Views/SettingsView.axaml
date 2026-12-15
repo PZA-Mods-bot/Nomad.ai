@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nomad.App.ViewModels"
              xmlns:inf="using:Nomad.App.Infrastructure"
@@ -815,6 +815,20 @@
                 </StackPanel>
                 <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Padding="6" VerticalAlignment="Center" Command="{Binding ToggleShowNewSessionUsageCommand}">
                   <Border Classes="switch large" Classes.on="{Binding ShowNewSessionUsage}">
+                    <Ellipse />
+                  </Border>
+                </Button>
+              </Grid>
+              <Border Classes="rowline" />
+
+              <Grid Classes="row" ColumnDefinitions="*,Auto">
+                <StackPanel VerticalAlignment="Center" Margin="0,12">
+                  <TextBlock Text="Whip" Classes="rowlabel" />
+                  <TextBlock Text="A whip hangs beside the chat. Drag it off its peg and flick it: every crack tells the agent to work faster."
+                             Classes="rowhint" />
+                </StackPanel>
+                <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Padding="6" VerticalAlignment="Center" Command="{Binding ToggleWhipCommand}">
+                  <Border Classes="switch large" Classes.on="{Binding Whip}">
                     <Ellipse />
                   </Border>
                 </Button>

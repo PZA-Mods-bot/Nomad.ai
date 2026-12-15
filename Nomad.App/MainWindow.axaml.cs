@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -384,6 +384,8 @@ public partial class MainWindow : Window
         {
             RendererDiagnostics.DebugOverlays = DevOverlays(vm.Dev.Overlays);
         }
+
+        Infrastructure.WhipSound.IsMuted = vm.Dev.IsInvisible;
 
         RestorePlacement();
 
@@ -1639,6 +1641,13 @@ public partial class MainWindow : Window
             DispatcherTimer.RunOnce(
                 () => this.GetVisualDescendants().OfType<SessionView>().FirstOrDefault()?.ScrollTranscriptBy(pixels),
                 TimeSpan.FromSeconds(seconds));
+        }
+
+        if (dev.WhipAfter is { } whipAfter)
+        {
+            DispatcherTimer.RunOnce(
+                () => this.GetVisualDescendants().OfType<SessionView>().FirstOrDefault()?.PlayWhipDemo(),
+                TimeSpan.FromSeconds(whipAfter));
         }
 
         if (dev.Files)

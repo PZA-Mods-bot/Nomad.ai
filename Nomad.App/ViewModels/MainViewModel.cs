@@ -716,6 +716,26 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// The whip hangs beside the chats (an easter egg, off by default); a <c>--dev-whip</c> run has it whatever the setting.
+    /// </summary>
+    public bool ShowWhip
+    {
+        get => Settings.Whip || Dev.WhipAfter is not null;
+        set
+        {
+            if (Settings.Whip == value) return;
+
+            Settings.Whip = value;
+            SaveSettings();
+            OnPropertyChanged();
+            foreach (var session in _open.Values.Append(Current).Distinct())
+            {
+                session.OnShowWhipChanged();
+            }
+        }
+    }
+
     /// <summary>The provider usage cards above recent projects on the new-session screen.</summary>
     public bool ShowNewSessionUsage
     {

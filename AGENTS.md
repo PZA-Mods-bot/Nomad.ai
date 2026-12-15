@@ -35,6 +35,9 @@ Then look at the PNG. Useful extras (all listed in `Nomad.App/Infrastructure/Dev
   `--dev-drag x1,y1,x2,y2 <seconds>` (repeatable) drags the mouse inside the window (clicks, text selection, a hover at the end; add
   `--dev-drag-ctrl` for a Ctrl+click, `--dev-drag-middle` for a middle-button autoscroll left held; drags are Windows-only,
   `--dev-scroll <px> <seconds>` scrolls the transcript anywhere).
+- `--dev-whip <seconds>` hangs the whip (the easter egg in Settings › Appearance) in the chat and cracks it once at that time: a
+  scripted hand carries it out and flicks it, so the crack comes about 1.2 s later at 1400x900 (stderr says when and where) and its burst
+  lasts under half a second. A screenshot run is silent, and the crack's prompt is sent only in a `--dev-prompt` run.
 - `--dev-key Ctrl+B <seconds>` presses a key on the focused control. Every capture waits 600 ms
   after `--dev-after`, so to catch an animation press the key about that long after it.
   `--dev-type "abc{Enter}{Ctrl+S}" <seconds>` types into the focused control (keys in braces are pressed, `{Wait}` pauses 1.5 s); click

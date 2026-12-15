@@ -46,6 +46,11 @@ public sealed partial class NomadSettings
     /// <summary>The ring at the end of the status row (plan usage; spins while a turn runs, opens the usage limits).</summary>
     public bool ShowUsageRing { get; set; } = true;
 
+    /// <summary>
+    /// An easter egg, off by default: a whip hangs beside the chat, and each crack of it sends the agent a prompt to work faster.
+    /// </summary>
+    public bool Whip { get; set; }
+
     /// <summary>Show the three providers' usage cards above the new-session project picker.</summary>
     public bool ShowNewSessionUsage { get; set; } = true;
 

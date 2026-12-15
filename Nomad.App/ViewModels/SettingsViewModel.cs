@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -128,6 +128,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         NotifyWhenDone = s.NotifyWhenDone;
         FlashTaskbar = s.FlashTaskbar;
         ShowUsageRing = s.ShowUsageRing;
+        Whip = s.Whip;
         ShowNewSessionUsage = s.ShowNewSessionUsage;
         FilesViewEnabled = s.FilesViewEnabled;
         FileTreeOnRight = s.FileTreeOnRight;
@@ -832,6 +833,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _main.ShowUsageRing = value;
         }
+    }
+
+    /// <summary>
+    /// The whip hangs beside the chats (an easter egg).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool Whip { get; set; }
+
+    [RelayCommand]
+    private void ToggleWhip() => Whip = !Whip;
+
+    partial void OnWhipChanged(bool value)
+    {
+        if (_loaded) _main.ShowWhip = value;
     }
 
     [ObservableProperty]

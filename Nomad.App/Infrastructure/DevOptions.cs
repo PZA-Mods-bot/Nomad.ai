@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 
 namespace Nomad.App.Infrastructure;
 
@@ -44,6 +44,8 @@ namespace Nomad.App.Infrastructure;
 /// --dev-search "&lt;query&gt;"     open the session search (Ctrl+T) with this query after start
 /// --dev-find "&lt;text&gt;"        open the find bar (Ctrl+F) with this text after start
 /// --dev-scroll &lt;px&gt; &lt;seconds&gt;  scroll the transcript by this many pixels (negative: up) this long after start; repeatable
+/// --dev-whip &lt;seconds&gt;        hang the whip in the chat (whatever the setting) and crack it once this long after start (silent in
+///                               a screenshot run); the crack's prompt is sent only in a --dev-prompt run
 /// --dev-files [&lt;path&gt;|…]      show the session's Files view after start, with these files (relative to its folder) open
 /// --dev-files-split             … and the last of them opened to the side as well
 /// --dev-log &lt;file&gt;           append the lines to and from the CLI to this file
@@ -179,6 +181,12 @@ public sealed class DevOptions
 
     /// <summary><c>--dev-scroll px seconds</c> (repeatable): the transcript is scrolled by this much at each time.</summary>
     public List<(double Pixels, double Seconds)> Scrolls { get; } = [];
+
+    /// <summary>
+    /// <c>--dev-whip seconds</c>: the whip hangs in the chat, and is taken and cracked once this long after start; null for none.
+    /// </summary>
+    public double? WhipAfter { get; private set; }
+
     public string? UpdateSource { get; private set; }
     public double? UpdateCheckAfterSeconds { get; private set; }
     public string? ReleasesRepository { get; private set; }
@@ -337,6 +345,13 @@ public sealed class DevOptions
                     {
                         o.Scrolls.Add((pixels, scrollAt));
                     }
+                    break;
+                case "--dev-whip":
+                    if (double.TryParse(Next(), NumberStyles.Float, CultureInfo.InvariantCulture, out var whipAt))
+                    {
+                        o.WhipAfter = whipAt;
+                    }
+
                     break;
                 case "--dev-paste-image": o.PasteImages.Add(Path.GetFullPath(Next())); break;
                 case "--dev-stop-after":

@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Nomad.App.ViewModels"
              xmlns:md="using:Nomad.App.Markdown"
@@ -2773,6 +2773,14 @@
         </Button.Flyout>
       </Button>
     </Grid>
+
+    <!-- The whip (an easter egg, a setting, off by default): hangs in the left margin, over everything but takes the mouse
+         only where it hangs. Dragged off its peg and cracked, it tells the agent to work faster. -->
+    <c:Whip Name="Whip"
+            Grid.RowSpan="4"
+            ClipToBounds="True"
+            IsShown="{Binding ShowWhip}"
+            Foreground="{DynamicResource TextPrimaryBrush}" />
 
     <!-- A subagent's conversation (from the side panel), over the transcript and composer. Esc or ← goes back. -->
     <Border Grid.RowSpan="4"

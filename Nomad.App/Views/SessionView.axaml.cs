@@ -1,4 +1,4 @@
-﻿using Avalonia.Input.Platform;
+using Avalonia.Input.Platform;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
@@ -22,6 +22,7 @@ public partial class SessionView : UserControl
     public SessionView()
     {
         InitializeComponent();
+        Whip.Cracked += scripted => _ = Vm?.CrackWhipAsync(scripted);
         AddHandler(Controls.ChatImage.PreviewRequestedEvent, (_, e) =>
         {
             if (e.Source is Controls.ChatImage { Savable: { } image })
@@ -410,6 +411,11 @@ public partial class SessionView : UserControl
     /// <c>--dev-scroll</c>: moves the transcript by this many pixels, negative ones up.
     /// </summary>
     public void ScrollTranscriptBy(double pixels) => Scroller.Offset += new Vector(0, pixels);
+
+    /// <summary>
+    /// <c>--dev-whip</c>: the whip is taken off its peg and cracked once.
+    /// </summary>
+    public void PlayWhipDemo() => Whip.PlayDemo();
 
     /// <summary>
     /// Opens the find bar (or, open, selects its text again), with the text selected in the transcript if there is a

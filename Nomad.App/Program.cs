@@ -27,6 +27,8 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        var entered = DateTime.Now;
+
         // An agent (Antigravity) started this copy as its chat-tools server: relay to the Nomad that named the pipe, nothing else.
         if (args is [Nomad.Core.Agents.ChatBridge.Argument, var pipe, var chatKey])
             return Nomad.Core.Agents.ChatBridge.Relay(pipe, chatKey);
@@ -51,6 +53,7 @@ internal static class Program
         }
 
         Dev = DevOptions.Parse(args);
+        PerfProbe.Mark("mainMs", entered);
         SettingsPath = Dev.SettingsPath ?? SettingsStore.DefaultPath;
         Settings = SettingsStore.Load(SettingsPath);
         try

@@ -390,7 +390,7 @@ public partial class MainWindow : Window
         // A screenshot run renders the window to a bitmap, so the window itself stays invisible: DWM
         // cloaks it before it is first shown (Windows moves off-screen windows back), and it never
         // takes focus or shows in the taskbar.
-        if (vm.Dev.ScreenshotPath is not null)
+        if (vm.Dev.IsInvisible)
         {
             WindowState = WindowState.Normal;
             ShowActivated = false;
@@ -404,6 +404,8 @@ public partial class MainWindow : Window
 
         Opened += (_, _) =>
         {
+            PerfProbe.Mark("windowOpenedMs");
+            PerfProbe.MarkFirstFrame(this);
             CaptureNormalPlacement();
             _ = StartAsync();
             Dispatcher.UIThread.Post(vm.OnWindowReady, DispatcherPriority.Background);
@@ -1488,7 +1490,7 @@ public partial class MainWindow : Window
 
         Width = Math.Max(MinWidth, settings.WindowWidth);
         Height = Math.Max(MinHeight, settings.WindowHeight);
-        if (_vm.Dev.ScreenshotPath is not null) return;
+        if (_vm.Dev.IsInvisible) return;
 
         if (settings.WindowX is { } x && settings.WindowY is { } y)
         {
@@ -1520,7 +1522,7 @@ public partial class MainWindow : Window
         var settings = _vm.Settings;
 
         // A --dev-size or --dev-screenshot run is a test: it leaves the remembered window placement alone.
-        if (!settings.RememberWindowPlacement || _vm.Dev.Size is not null || _vm.Dev.ScreenshotPath is not null) return;
+        if (!settings.RememberWindowPlacement || _vm.Dev.Size is not null || _vm.Dev.IsInvisible) return;
 
         CaptureNormalPlacement();
         settings.WindowMaximized = _lastWindowState == WindowState.Maximized;
@@ -1578,6 +1580,7 @@ public partial class MainWindow : Window
         }
 
         await _vm.RefreshSessionsAsync();
+        PerfProbe.MarkAfterRender("sessionsListedMs");
         await _vm.ReattachDaemonSessionsAsync();
         _ = _vm.ResumeInterruptedAsync();
 
@@ -1587,6 +1590,7 @@ public partial class MainWindow : Window
         if ((dev.SessionId ?? Program.LaunchSessionId) is { } sessionId)
         {
             await _vm.OpenSessionByIdAsync(sessionId);
+            PerfProbe.MarkAfterRender("sessionOpenMs");
         }
 
         if (dev.Prompt is { } prompt)
@@ -1686,6 +1690,10 @@ public partial class MainWindow : Window
         if (dev.ScreenshotPath is { } path)
         {
             await CaptureAndExitAsync(path);
+        }
+        else if (dev.PerfPath is { } perf)
+        {
+            await MeasureAndExitAsync(perf);
         }
     }
 
@@ -1836,6 +1844,17 @@ public partial class MainWindow : Window
     }
 
     /// <summary><c>--dev-screenshot</c>: waits, opens what was asked for, renders the window to a PNG and exits.</summary>
+    /// <summary>
+    /// <c>--dev-perf</c>: measures the run (settled 8 s after start, then 10 s of scrolling), saves the numbers and closes.
+    /// </summary>
+    private async Task MeasureAndExitAsync(string path)
+    {
+        var scroller = this.GetVisualDescendants().OfType<SessionView>().FirstOrDefault()?.Scroller;
+        await PerfProbe.RunAsync(this, scroller, path, settleSeconds: 8, scrollSeconds: 10);
+        _editsSettled = true;
+        Close();
+    }
+
     private async Task CaptureAndExitAsync(string path)
     {
         var dev = _vm.Dev;

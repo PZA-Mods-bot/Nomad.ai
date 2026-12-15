@@ -14,6 +14,8 @@ namespace Nomad.App.Infrastructure;
 /// --dev-after &lt;seconds&gt;        … this many seconds after start (default 5)
 /// --dev-wait-turn               … or as soon as the first turn finished (capped by --dev-after)
 /// --dev-size &lt;W&gt;x&lt;H&gt;           initial window size
+/// --dev-perf &lt;file&gt;           measure startup, memory and frame times of a transcript scrolled every frame (open one with
+///                               --dev-session), write them to this JSON file and exit
 /// --dev-overlays [fps,render,layout,dirty]  Avalonia's renderer overlays in the window's corner: the FPS counter and the render / layout
 ///                               frame-time graphs (the default three), dirty rects
 /// --dev-menu model|mode|folder|branch|plus|workflows|prompts|usage|remote|update|list|alivelist|row|forkrow|group|composer   open a menu (the update prompt, the composer's edit menu, the Idle or Alive list options, the first Idle row's, forked row's or folder heading's context menu) before the screenshot
@@ -65,6 +67,16 @@ public sealed class DevOptions
     public (int Width, int Height)? Size { get; private set; }
     public string? Menu { get; private set; }
     public bool SettingsOpen { get; private set; }
+
+    /// <summary>
+    /// <c>--dev-perf &lt;file&gt;</c>: startup, memory and scroll frame times are measured and written here (JSON), then the app exits.
+    /// </summary>
+    public string? PerfPath { get; private set; }
+
+    /// <summary>
+    /// A run whose window stays invisible (a screenshot or a measurement).
+    /// </summary>
+    public bool IsInvisible => ScreenshotPath is not null || PerfPath is not null;
 
     /// <summary><c>--dev-overlays</c>: the renderer overlays to show (fps, render, layout, dirty); empty for none.</summary>
     public IReadOnlyList<string> Overlays { get; private set; } = [];
@@ -206,6 +218,7 @@ public sealed class DevOptions
                 case "--dev-backend": o.Backend = Next(); break;
                 case "--dev-session": o.SessionId = Next(); break;
                 case "--dev-screenshot": o.ScreenshotPath = Next(); break;
+                case "--dev-perf": o.PerfPath = Next(); break;
                 case "--dev-after":
                     if (double.TryParse(Next(), NumberStyles.Float, CultureInfo.InvariantCulture, out var s))
                     {

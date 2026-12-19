@@ -59,22 +59,40 @@ public sealed class BulkSyncTests : IDisposable
         /// </summary>
         public int Total => Counts.Values.Sum();
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        public long UploadBytes { get; private set; }
+        public long FetchBytes { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var path = request.RequestUri!.AbsolutePath;
             var name = $"{request.Method} {Shape(path)}";
             Counts.AddOrUpdate(name, 1, (_, n) => n + 1);
             if (oldHub && request.Method == HttpMethod.Post && path is "/api/blobs/missing" or "/api/blobs/fetch" or "/api/blobs/upload")
             {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.MethodNotAllowed));
+                return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
             }
 
             if (oldHub && request.Method == HttpMethod.Post && path == "/api/sessions/commit")
             {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
             }
 
-            return base.SendAsync(request, ct);
+            if (path == "/api/blobs/upload")
+            {
+                Assert.Contains("gzip", request.Content!.Headers.ContentEncoding);
+                UploadBytes = (await request.Content.ReadAsByteArrayAsync(ct)).Length;
+            }
+
+            var response = await base.SendAsync(request, ct);
+            if (path == "/api/blobs/fetch" && response.IsSuccessStatusCode)
+                FetchBytes = (await response.Content.ReadAsByteArrayAsync(ct)).Length;
+            if (oldHub && path == "/api/info")
+            {
+                var info = await response.Content.ReadFromJsonAsync(HubJson.Default.HubInfo, ct);
+                response.Content = JsonContent.Create(info! with { CompressedSync = false }, HubJson.Default.HubInfo);
+            }
+
+            return response;
         }
 
         /// <summary>
@@ -179,6 +197,59 @@ public sealed class BulkSyncTests : IDisposable
 
         var report = (await a.Http.GetFromJsonAsync("/api/usage?from=2026-10-01T00:00:00Z&to=2026-11-01T00:00:00Z", HubJson.Default.UsageReport))!;
         Assert.Equal(Count, report.Rows.Sum(r => r.Calls));
+    }
+
+    [Fact]
+    public async Task CompressesUploadsAndFetchesOnlyTheAppendedBytes()
+    {
+        var a = await PcAsync("A");
+        var b = await PcAsync("B");
+        Directory.CreateDirectory(a.Dir);
+        var id = Id(1);
+        Append(a.Transcript(id), Line(a.Folder, id, "user", new string('x', 100_000), 1));
+        await a.Sync.SyncNowAsync();
+        Assert.InRange(a.Requests.UploadBytes, 1, 4096);
+        await MapProjectAsync(b);
+        await b.Sync.SyncNowAsync();
+        Assert.True(b.Requests.FetchBytes >= 100_000);
+
+        var changes = await a.Http.GetFromJsonAsync("/api/changes?since=0", HubJson.Default.ChangesDto);
+        var hash = Assert.Single(Assert.Single(changes!.Sessions).Files).Hash;
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://localhost/api/blobs/{hash}");
+        request.Headers.AcceptEncoding.ParseAdd("gzip");
+        using var response = await a.Http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        Assert.Contains("gzip", response.Content.Headers.ContentEncoding);
+        Assert.InRange((await response.Content.ReadAsByteArrayAsync()).Length, 1, 4096);
+
+        Append(a.Transcript(id), Line(a.Folder, id, "user", "More", 2));
+        await a.Sync.SyncNowAsync();
+        await b.Sync.SyncNowAsync();
+        Assert.InRange(b.Requests.FetchBytes, 1, 1024);
+        Assert.Equal(0, b.Requests["GET /api/blobs/{hash}"]);
+        Assert.Equal(File.ReadAllText(a.Transcript(id)), File.ReadAllText(b.Transcript(id)));
+    }
+
+    [Fact]
+    public async Task MultipleBatchesKeepTheirOrderAndRecoverFromARewrittenPrefix()
+    {
+        var a = await PcAsync("A");
+        var b = await PcAsync("B");
+        Directory.CreateDirectory(a.Dir);
+        for (var i = 0; i < 53; i++)
+            Append(a.Transcript(Id(i)), Line(a.Folder, Id(i), "user", $"Task {i}", 1));
+        await a.Sync.SyncNowAsync();
+        Assert.Equal(2, a.Requests["POST /api/sessions/commit"]);
+        await MapProjectAsync(b);
+        await b.Sync.SyncNowAsync();
+        var id = Id(52);
+        File.WriteAllText(a.Transcript(id), "");
+        Append(a.Transcript(id), Line(a.Folder, id, "user", "A longer replacement", 2));
+        await a.Sync.SyncNowAsync();
+        await b.Sync.SyncNowAsync();
+        Assert.Equal(1, b.Requests["GET /api/blobs/{hash}"]);
+        for (var i = 0; i < 53; i++)
+            Assert.Equal(File.ReadAllText(a.Transcript(Id(i))), File.ReadAllText(b.Transcript(Id(i))));
     }
 
     [Fact]

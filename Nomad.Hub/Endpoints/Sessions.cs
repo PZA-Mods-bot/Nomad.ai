@@ -229,6 +229,23 @@ public static class Sessions
     private static async Task<List<(Session Session, string? Refusal)?>> CommitAllAsync(HubDb db, Guid device, IReadOnlyList<SessionCommitItem> items,
         List<List<string>> missing, Func<Task<long>> nextSeq, CancellationToken ct)
     {
+        // Resolve all keys in one query and allocate generated IDs in one save before adding versions.
+        var keys = items.Where((_, i) => missing[i].Count == 0).Select(i => (i.Backend, i.SessionId)).Distinct().ToArray();
+        var ids = keys.Select(k => k.SessionId).ToArray();
+        var existing = await db.Sessions.Where(s => ids.Contains(s.SessionId)).ToListAsync(ct);
+        var found = existing.Select(s => (s.Backend, s.SessionId)).ToHashSet();
+        foreach (var key in keys.Where(k => !found.Contains(k)))
+            db.Sessions.Add(new Session { Backend = key.Backend, SessionId = key.SessionId, UpdatedUtc = DateTime.UtcNow });
+        if (keys.Any(k => !found.Contains(k))) await db.SaveChangesAsync(ct);
+
+        var projects = items.Select(i => i.Commit.ProjectKey).Where(k => !string.IsNullOrWhiteSpace(k)).Distinct().ToArray();
+        if (projects.Length > 0)
+        {
+            await db.Projects.Where(p => projects.Contains(p.Key)).LoadAsync(ct);
+            var projectIds = db.Projects.Local.Select(p => p.Id).ToArray();
+            await db.ProjectFolders.Where(f => f.DeviceId == device && projectIds.Contains(f.ProjectId)).LoadAsync(ct);
+        }
+
         var outcomes = new List<(Session, string?)?>();
         for (var i = 0; i < items.Count; i++)
         {

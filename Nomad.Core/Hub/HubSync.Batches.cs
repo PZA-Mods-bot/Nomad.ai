@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Nomad.Core.Sessions;
 using Nomad.Hub.Contracts;
 
@@ -31,31 +32,95 @@ public sealed partial class HubSync
     /// </summary>
     private async Task PushManyAsync(List<(ISessionFiles Backend, LocalSession Local, SyncedSession? Known)> pending, CancellationToken ct)
     {
-        for (var start = 0; start < pending.Count; start += PushBatch)
-        {
-            var batch = pending.GetRange(start, Math.Min(PushBatch, pending.Count - start));
-            await PushBatchAsync(batch, start, pending.Count, ct).ConfigureAwait(false);
-            Save();
-        }
-
-        if (pending.Count > 0) ReportProgress(true, "Uploading", pending.Count, pending.Count);
-    }
-
-    /// <summary>
-    /// Prepares a batch of sessions, sends their usage, uploads the blobs the hub lacks and commits them, a few requests in all.
-    /// </summary>
-    private async Task PushBatchAsync(List<(ISessionFiles Backend, LocalSession Local, SyncedSession? Known)> batch, int done, int total,
-        CancellationToken ct)
-    {
-        var prepared = new List<PreparedPush>();
+        if (pending.Count == 0) return;
+        var checkpoint = Stopwatch.StartNew();
+        var batches = pending.OrderBy(p => Priority(p.Local.SessionId)).ThenByDescending(p => p.Local.LastActivityUtc).Chunk(PushBatch);
+        Task sending = Task.CompletedTask;
         try
         {
-            await PrepareAllAsync(batch, done, total, prepared, ct).ConfigureAwait(false);
-            await PostUsageAsync([.. prepared.SelectMany(p => p.FreshUsage)], ct).ConfigureAwait(false);
+            var done = 0;
+            foreach (var batch in batches)
+            {
+                // Only independent file reads overlap the preceding upload. Database exports stay serial.
+                var parallel = batch.All(p => p.Backend is ClaudeCodeFiles or CodexFiles);
+                if (!parallel) await sending.ConfigureAwait(false);
+                var prepared = new PreparedPush?[batch.Length];
+                var handedOff = false;
+                try
+                {
+                    var timer = Stopwatch.StartNew();
+                    await Parallel.ForEachAsync(Enumerable.Range(0, batch.Length), new ParallelOptions
+                    {
+                        CancellationToken = ct,
+                        MaxDegreeOfParallelism = parallel ? 3 : 1,
+                    }, async (i, token) =>
+                    {
+                        var (backend, local, known) = batch[i];
+                        try
+                        {
+                            prepared[i] = await PrepareAsync(backend, local, known, token).ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+                        {
+                            Status?.Invoke($"Couldn't upload {local.Title}: {ex.Message}");
+                        }
+                    }).ConfigureAwait(false);
+                    Trace.WriteLine($"Hub prepare {batch.Length}: {timer.ElapsedMilliseconds} ms");
+                    await sending.ConfigureAwait(false);
+                    ct.ThrowIfCancellationRequested();
+                    var ready = new List<PreparedPush>();
+                    for (var i = 0; i < prepared.Length; i++)
+                    {
+                        if (prepared[i] is not { } push) continue;
+                        if (_isBusy(push.Backend.Backend, push.Local.SessionId))
+                        {
+                            prepared[i] = null;
+                            push.Backend.Release(push.Payload);
+                            continue;
+                        }
 
+                        ready.Add(push);
+                    }
+                    handedOff = true;
+                    sending = SendBatchAsync(ready, done, pending.Count, checkpoint, ct);
+                    done += batch.Length;
+                }
+                finally
+                {
+                    if (!handedOff)
+                        foreach (var p in prepared.OfType<PreparedPush>()) p.Backend.Release(p.Payload);
+                }
+            }
+        }
+        finally
+        {
+            try { await sending.ConfigureAwait(false); }
+            finally { Save(); }
+        }
+
+        ReportProgress(true, "Uploading", pending.Count, pending.Count);
+    }
+
+    private async Task SendBatchAsync(List<PreparedPush> prepared, int done, int total, Stopwatch checkpoint, CancellationToken ct)
+    {
+        try
+        {
+            foreach (var push in prepared)
+            {
+                _activeSessionKey = Key(push.Backend.Backend, push.Local.SessionId);
+                ReportProgress(true, "Uploading", done++, total, push.Local.Title);
+                SessionSynced?.Invoke(push.Backend.Backend, push.Local.SessionId);
+            }
+
+            var timer = Stopwatch.StartNew();
+            await PostUsageAsync([.. prepared.SelectMany(p => p.FreshUsage)], ct).ConfigureAwait(false);
+            var usage = timer.ElapsedMilliseconds;
             var changed = prepared.Where(p => !RememberIfUnchanged(p)).ToList();
             await UploadManyAsync(changed, ct).ConfigureAwait(false);
+            var uploaded = timer.ElapsedMilliseconds;
             await CommitManyAsync(changed, ct).ConfigureAwait(false);
+            Trace.WriteLine($"Hub usage {usage} ms, upload {uploaded - usage} ms, commit {timer.ElapsedMilliseconds - uploaded} ms");
+            Checkpoint(checkpoint);
         }
         finally
         {
@@ -68,28 +133,11 @@ public sealed partial class HubSync
         }
     }
 
-    /// <summary>
-    /// Collects and hashes each session's files into <paramref name="prepared"/>; one that can't be read is skipped and said.
-    /// </summary>
-    private async Task PrepareAllAsync(List<(ISessionFiles Backend, LocalSession Local, SyncedSession? Known)> batch, int done, int total,
-        List<PreparedPush> prepared, CancellationToken ct)
+    private void Checkpoint(Stopwatch timer)
     {
-        for (var i = 0; i < batch.Count; i++)
-        {
-            ct.ThrowIfCancellationRequested();
-            var (backend, local, known) = batch[i];
-            _activeSessionKey = Key(backend.Backend, local.SessionId);
-            ReportProgress(true, "Uploading", done + i, total, local.Title);
-            SessionSynced?.Invoke(backend.Backend, local.SessionId);
-            try
-            {
-                if (await PrepareAsync(backend, local, known, ct).ConfigureAwait(false) is { } push) prepared.Add(push);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-            {
-                Status?.Invoke($"Couldn't upload {local.Title}: {ex.Message}");
-            }
-        }
+        if (timer.Elapsed < TimeSpan.FromSeconds(3)) return;
+        Save();
+        timer.Restart();
     }
 
     /// <summary>
@@ -276,8 +324,9 @@ public sealed partial class HubSync
     private async Task ApplyManyAsync(IReadOnlyList<SessionDto> remotes, CancellationToken ct)
     {
         var done = 0;
-        var applied = 0;
-        foreach (var batch in Batches(remotes, PullBatch, FetchBytes, BytesToFetch))
+        var checkpoint = Stopwatch.StartNew();
+        var ordered = remotes.OrderBy(r => Priority(r.SessionId)).ThenByDescending(r => r.LastActivityUtc).ToArray();
+        foreach (var batch in Batches(ordered, PullBatch, FetchBytes, BytesToFetch))
         {
             using var prefetched = await PrefetchAsync(batch, ct).ConfigureAwait(false);
             foreach (var remote in batch)
@@ -292,7 +341,7 @@ public sealed partial class HubSync
                 SessionSynced?.Invoke(remote.Backend, remote.SessionId);
 
                 // A first sync is long: what it fetched stays fetched if Nomad closes meanwhile.
-                if (++applied % 25 == 0) Save();
+                Checkpoint(checkpoint);
             }
         }
 
@@ -311,10 +360,23 @@ public sealed partial class HubSync
     private async Task<BlobCache> PrefetchAsync(List<SessionDto> batch, CancellationToken ct)
     {
         var cache = new BlobCache();
-        var hashes = batch
-            .Where(r => Check(r, Fetch.Normal) == Verdict.Fetch)
-            .SelectMany(r => r.Files)
-            .Where(f => f.Length <= FetchBytes)
+        var fetch = batch.Where(r => Check(r, Fetch.Normal) == Verdict.Fetch).ToList();
+        var prefixes = new Dictionary<string, (string Path, long Length)>();
+        if (_client.CompressedSync)
+        {
+            foreach (var remote in fetch)
+            {
+                var backend = _backends[remote.Backend];
+                if (backend.Opaque || remote.Files.FirstOrDefault() is not { } main
+                    || Known(remote.Backend, remote.SessionId)?.Files.FirstOrDefault() is not { Length: > 0 } previous
+                    || previous.Path != main.Path || previous.Length >= main.Length
+                    || backend.MainFile(remote.SessionId) is not { } path) continue;
+                prefixes[main.Hash] = (path, previous.Length);
+            }
+        }
+
+        var hashes = fetch.SelectMany(r => r.Files)
+            .Where(f => f.Length <= FetchBytes || prefixes.ContainsKey(f.Hash))
             .Select(f => f.Hash)
             .Distinct()
             .ToList();
@@ -322,10 +384,27 @@ public sealed partial class HubSync
         {
             foreach (var request in hashes.Chunk(HashBatch))
             {
-                if (!await _client.FetchBlobsAsync(request, cache.AddAsync, ct).ConfigureAwait(false)) break;
+                var offsets = request.Where(prefixes.ContainsKey).ToDictionary(h => h, h => prefixes[h].Length);
+                if (!await _client.FetchBlobsAsync(request, async (hash, stream, token) =>
+                {
+                    if (!prefixes.TryGetValue(hash, out var prefix))
+                    {
+                        await cache.AddAsync(hash, stream, token).ConfigureAwait(false);
+                        return;
+                    }
+
+                    try
+                    {
+                        await cache.AddAsync(hash, stream, token, prefix).ConfigureAwait(false);
+                    }
+                    catch (InvalidDataException)
+                    {
+                        // Only this transcript needs a full fetch. Keep reading the remaining frames.
+                    }
+                }, ct, offsets.Count == 0 ? null : offsets).ConfigureAwait(false)) break;
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
         {
             Status?.Invoke("Couldn't fetch some sessions at once; fetching them one by one: " + ex.Message);
         }
@@ -389,14 +468,28 @@ internal sealed class BlobCache : IDisposable
     /// Saves a blob's content to a temporary file; returns its path. Kept only once all of it is saved, so a download cut short
     /// is never taken for the blob.
     /// </summary>
-    public async Task<string> AddAsync(string hash, Stream content, CancellationToken ct)
+    public async Task<string> AddAsync(string hash, Stream content, CancellationToken ct, (string Path, long Length)? prefix = null)
     {
         var temp = Path.Combine(Path.GetTempPath(), $"nomad-hub-{Guid.NewGuid():N}");
         try
         {
             await using (var target = File.Create(temp))
             {
+                if (prefix is { } local)
+                {
+                    await using var source = new FileStream(local.Path, FileMode.Open, FileAccess.Read,
+                        FileShare.ReadWrite | FileShare.Delete, 81920, useAsync: true);
+                    await new LimitedStream(source, local.Length).CopyToAsync(target, ct).ConfigureAwait(false);
+                }
+
                 await content.CopyToAsync(target, ct).ConfigureAwait(false);
+                if (prefix is not null)
+                {
+                    target.Position = 0;
+                    var digest = await System.Security.Cryptography.SHA256.HashDataAsync(target, ct).ConfigureAwait(false);
+                    if (Convert.ToHexStringLower(digest) != hash)
+                        throw new InvalidDataException("Transcript prefix changed.");
+                }
             }
 
             _files[hash] = temp;

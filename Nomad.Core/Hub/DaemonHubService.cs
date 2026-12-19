@@ -184,7 +184,14 @@ public sealed class DaemonHubService : IAsyncDisposable
             new HubClient(url, secret),
             backends,
             statePath,
-            (_, id) => _host.FindBySessionId(id) is { IsTurnRunning: true });
+            (_, id) => _host.FindBySessionId(id) is { IsTurnRunning: true })
+        {
+            Priority = id =>
+            {
+                lock (_settingsLock)
+                    return _settings.ArchivedSessions.Contains(id) ? 2 : _settings.PinnedSessions.Contains(id) ? 0 : 1;
+            },
+        };
     }
 
     /// <summary>

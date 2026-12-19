@@ -176,6 +176,9 @@ public sealed class CodexFiles(string codexHome) : ISessionFiles
 
     public string Backend => AgentBackends.Codex;
 
+    // Reuse the paths found by List during preparation. A moved or archived file is rediscovered.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _paths = new();
+
     private IEnumerable<string> Rollouts()
     {
         foreach (var sub in new[] { "sessions", "archived_sessions" })
@@ -281,6 +284,7 @@ public sealed class CodexFiles(string codexHome) : ISessionFiles
                 continue;
             }
 
+            _paths[id] = rollout;
             var name = names.GetValueOrDefault(id);
             result.Add(new LocalSession(Backend, id, string.IsNullOrWhiteSpace(name) ? "Codex session" : name, CwdOf(rollout), null,
                 File.GetLastWriteTimeUtc(rollout), Stamps.Of([rollout]) + (name ?? "")));
@@ -291,15 +295,21 @@ public sealed class CodexFiles(string codexHome) : ISessionFiles
 
     public string? StampOf(string sessionId)
     {
-        var rollout = Rollouts().FirstOrDefault(r => IdOf(r) == sessionId);
+        var rollout = MainFile(sessionId);
         return rollout is null ? null : Stamps.Of([rollout]) + (Names().GetValueOrDefault(sessionId) ?? "");
     }
 
-    public string? MainFile(string sessionId) => Rollouts().FirstOrDefault(r => IdOf(r) == sessionId);
+    public string? MainFile(string sessionId)
+    {
+        if (_paths.TryGetValue(sessionId, out var path) && File.Exists(path)) return path;
+        var found = Rollouts().FirstOrDefault(r => IdOf(r) == sessionId);
+        if (found is not null) _paths[sessionId] = found;
+        return found;
+    }
 
     public Task<IReadOnlyList<PayloadFile>> CollectAsync(LocalSession session, CancellationToken ct)
     {
-        var rollout = Rollouts().FirstOrDefault(r => IdOf(r) == session.SessionId);
+        var rollout = MainFile(session.SessionId);
         if (rollout is null)
         {
             return Task.FromResult<IReadOnlyList<PayloadFile>>([]);

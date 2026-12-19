@@ -83,7 +83,7 @@ public static class DeviceEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         api.MapGet("/info", (HttpContext http, HubOptions options) =>
-            new HubInfo(Version, http.User.DeviceId(), http.User.DeviceName(), options.RelayEnabled)).WithMetadata(new ViewerAllowed());
+            new HubInfo(Version, http.User.DeviceId(), http.User.DeviceName(), options.RelayEnabled, CompressedSync: true)).WithMetadata(new ViewerAllowed());
 
         api.MapGet("/storage", async (HubDb db, HubOptions options, BlobStore blobs, PhoneFileStore phoneFiles, PhoneAppStore phoneApp, CancellationToken ct) =>
             await ComputeStorageAsync(db, options, blobs, phoneFiles, phoneApp, ct));
@@ -461,7 +461,7 @@ public static class BlobEndpoints
         response.ContentType = "application/octet-stream";
         foreach (var hash in request.Hashes)
         {
-            await WriteFrameAsync(hash, blobs, response.Body, ct);
+            await WriteFrameAsync(hash, request.Offsets?.GetValueOrDefault(hash) ?? 0, blobs, response.Body, ct);
         }
 
         return Results.Empty;
@@ -470,7 +470,7 @@ public static class BlobEndpoints
     /// <summary>
     /// Writes one blob's download frame: its bytes, or none when the hub doesn't have it.
     /// </summary>
-    private static async Task WriteFrameAsync(string hash, BlobStore blobs, Stream body, CancellationToken ct)
+    private static async Task WriteFrameAsync(string hash, long offset, BlobStore blobs, Stream body, CancellationToken ct)
     {
         FileStream? file = null;
         try
@@ -484,7 +484,8 @@ public static class BlobEndpoints
 
         await using (file)
         {
-            await body.WriteAsync(BlobFrames.DownloadHeader(hash, file?.Length ?? BlobFrames.Missing), ct);
+            if (file is not null && offset >= 0 && offset <= file.Length) file.Position = offset;
+            await body.WriteAsync(BlobFrames.DownloadHeader(hash, file is null ? BlobFrames.Missing : file.Length - file.Position), ct);
             if (file is not null) await file.CopyToAsync(body, ct);
         }
     }

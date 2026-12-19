@@ -340,8 +340,16 @@ public sealed class HubClient : IAsyncDisposable
 
     // ------------------------------------------------------------------ HTTP
 
-    public async Task<HubInfo> InfoAsync(CancellationToken ct = default) =>
-        (await _http.GetFromJsonAsync("api/info", HubJson.Default.HubInfo, ct).ConfigureAwait(false))!;
+    public async Task<HubInfo> InfoAsync(CancellationToken ct = default)
+    {
+        var info = (await _http.GetFromJsonAsync("api/info", HubJson.Default.HubInfo, ct).ConfigureAwait(false))!;
+        CompressedSync = info.CompressedSync;
+        return info;
+    }
+
+    internal bool CompressedSync { get; private set; }
+
+    private HttpContent Encode(HttpContent body) => CompressedSync ? new GzipContent(body) : body;
 
     /// <summary>Disk usage on the hub by category; null from a hub too old to report it.</summary>
     public async Task<HubStorageDto?> StorageAsync(CancellationToken ct = default)
@@ -502,7 +510,8 @@ public sealed class HubClient : IAsyncDisposable
         var url = baseHash is null ? $"api/blobs/{hash}" : $"api/blobs/{hash}?base={baseHash}&offset={offset}";
         using var body = new StreamContent(content);
         body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        using var response = await _http.PutAsync(url, body, ct).ConfigureAwait(false);
+        using var encoded = Encode(body);
+        using var response = await _http.PutAsync(url, encoded, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
     }
 
@@ -550,7 +559,8 @@ public sealed class HubClient : IAsyncDisposable
 
     public async Task<UsageBatchResult> PostUsageAsync(IReadOnlyList<UsageRecordDto> records, CancellationToken ct = default)
     {
-        using var response = await _http.PostAsJsonAsync("api/usage", new UsageBatch(records), HubJson.Default.UsageBatch, ct).ConfigureAwait(false);
+        using var body = Encode(JsonContent.Create(new UsageBatch(records), HubJson.Default.UsageBatch));
+        using var response = await _http.PostAsync("api/usage", body, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync(HubJson.Default.UsageBatchResult, ct).ConfigureAwait(false))!;
     }
@@ -570,7 +580,8 @@ public sealed class HubClient : IAsyncDisposable
     {
         if (_noBulk) return null;
 
-        using var response = await _http.PostAsJsonAsync("api/blobs/missing", new BlobHashes(hashes), HubJson.Default.BlobHashes, ct).ConfigureAwait(false);
+        using var body = Encode(JsonContent.Create(new BlobHashes(hashes), HubJson.Default.BlobHashes));
+        using var response = await _http.PostAsync("api/blobs/missing", body, ct).ConfigureAwait(false);
         if (NoBulk(response)) return null;
 
         response.EnsureSuccessStatusCode();
@@ -584,7 +595,7 @@ public sealed class HubClient : IAsyncDisposable
     {
         if (_noBulk) return null;
 
-        using var body = new BlobUploadContent(uploads);
+        using var body = Encode(new BlobUploadContent(uploads));
         using var response = await _http.PostAsync("api/blobs/upload", body, ct).ConfigureAwait(false);
         if (NoBulk(response)) return null;
 
@@ -596,13 +607,13 @@ public sealed class HubClient : IAsyncDisposable
     /// Downloads several blobs in one request, handing each the hub has to <paramref name="onBlob"/> as it arrives (the ones it
     /// lacks are left out). False from a hub without bulk endpoints. A response cut short throws <see cref="EndOfStreamException"/>.
     /// </summary>
-    public async Task<bool> FetchBlobsAsync(IReadOnlyList<string> hashes, Func<string, Stream, CancellationToken, Task> onBlob, CancellationToken ct = default)
+    public async Task<bool> FetchBlobsAsync(IReadOnlyList<string> hashes, Func<string, Stream, CancellationToken, Task> onBlob, CancellationToken ct = default, Dictionary<string, long>? offsets = null)
     {
         if (_noBulk) return false;
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/blobs/fetch")
         {
-            Content = JsonContent.Create(new BlobHashes(hashes), HubJson.Default.BlobHashes),
+            Content = Encode(JsonContent.Create(new BlobHashes(hashes, offsets), HubJson.Default.BlobHashes)),
         };
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (NoBulk(response)) return false;
@@ -626,7 +637,8 @@ public sealed class HubClient : IAsyncDisposable
         if (_noBulk) return null;
 
         var batch = new SessionCommitBatch(items);
-        using var response = await _http.PostAsJsonAsync("api/sessions/commit", batch, HubJson.Default.SessionCommitBatch, ct).ConfigureAwait(false);
+        using var body = Encode(JsonContent.Create(batch, HubJson.Default.SessionCommitBatch));
+        using var response = await _http.PostAsync("api/sessions/commit", body, ct).ConfigureAwait(false);
         if (NoBulk(response)) return null;
 
         response.EnsureSuccessStatusCode();

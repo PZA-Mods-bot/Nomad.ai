@@ -15,7 +15,7 @@ public sealed record EnrollTokenResponse(string Token, DateTime ExpiresUtc);
 public sealed record DeviceDto(Guid Id, string Name, DateTime EnrolledUtc, DateTime LastSeenUtc, bool Online, bool IsThis, bool IsPhone = false);
 
 /// <summary>What the hub says about itself and the calling device.</summary>
-public sealed record HubInfo(string Version, Guid DeviceId, string DeviceName, bool RelayEnabled);
+public sealed record HubInfo(string Version, Guid DeviceId, string DeviceName, bool RelayEnabled, bool CompressedSync = false);
 
 /// <summary>One category of disk space used on the hub (a backend's sessions, database, backups, etc.).</summary>
 public sealed record StorageCategoryDto(string Key, string Label, long Bytes, int Count);
@@ -112,7 +112,7 @@ public sealed record ChangesDto(long Seq, IReadOnlyList<SessionDto> Sessions, IR
 /// Blob hashes: what <c>POST /api/blobs/missing</c> and <c>POST /api/blobs/fetch</c> are asked about, and what the first answers
 /// (the ones the hub lacks).
 /// </summary>
-public sealed record BlobHashes(IReadOnlyList<string> Hashes);
+public sealed record BlobHashes(IReadOnlyList<string> Hashes, Dictionary<string, long>? Offsets = null);
 
 /// <summary>
 /// What <c>POST /api/blobs/upload</c> answers: the blobs it didn't keep (their bytes didn't match the hash, or their base is gone).

@@ -47,6 +47,7 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResol
 builder.Services.AddRequestDecompression();
 builder.Services.AddResponseCompression(o =>
 {
+    o.EnableForHttps = true;
     o.Providers.Add<GzipCompressionProvider>();
     o.MimeTypes = ResponseCompressionDefaults.MimeTypes.Append("application/octet-stream");
 });
@@ -68,7 +69,10 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.UseRequestDecompression();
-app.UseResponseCompression();
+// Keep HTTPS compression scoped to authenticated sync data, away from enrollment tokens.
+app.UseWhen(ctx => !ctx.Request.IsHttps || ctx.Request.Path.StartsWithSegments("/api/blobs")
+    || ctx.Request.Path.StartsWithSegments("/api/changes") || ctx.Request.Path.StartsWithSegments("/api/sessions"),
+    branch => branch.UseResponseCompression());
 app.UseAuthentication();
 app.UseAuthorization();
 

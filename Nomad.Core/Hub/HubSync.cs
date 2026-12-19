@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -62,6 +63,9 @@ public sealed partial class HubSync : IAsyncDisposable
     private volatile string? _activeSessionKey;
     private DateTime? _lastSyncedUtc;
 
+    /// <summary>Lower values sync first, with recent sessions first within each group.</summary>
+    public Func<string, int> Priority { get; init; } = _ => 0;
+
     /// <param name="isBusy">Whether a session is mid-turn on this PC (its files are still being written): not touched until it isn't.</param>
     public HubSync(HubClient client, IEnumerable<ISessionFiles> backends, string statePath, Func<string, string, bool> isBusy)
     {
@@ -71,7 +75,7 @@ public sealed partial class HubSync : IAsyncDisposable
         _isBusy = isBusy;
         _state = Load(statePath, client.BaseUrl);
         IsFirstSync = _state.Seq == 0 && _state.Sessions.Count == 0;
-        client.Changed += _ => Wake(pull: true);
+        client.Changed += _ => Wake(push: false, pull: true);
         client.ConnectionChanged += up =>
         {
             if (up)
@@ -216,8 +220,8 @@ public sealed partial class HubSync : IAsyncDisposable
     /// <summary>Something changed here (a turn ended, a rename): upload soon.</summary>
     public void Wake(bool push = true, bool pull = false)
     {
-        _pushWanted |= push;
-        _pullWanted |= pull;
+        if (push) _pushWanted = true;
+        if (pull) _pullWanted = true;
         _wake.Release();
     }
 
@@ -402,6 +406,7 @@ public sealed partial class HubSync : IAsyncDisposable
         }
 
         _ = _client.ConnectAsync(ct);
+        var scan = Stopwatch.StartNew();
         while (!ct.IsCancellationRequested)
         {
             try
@@ -421,16 +426,19 @@ public sealed partial class HubSync : IAsyncDisposable
                 Status?.Invoke("Sync failed: " + ex.Message);
             }
 
-            await _wake.WaitAsync(ScanInterval, ct).ContinueWith(_ => { }, TaskScheduler.Default).ConfigureAwait(false);
+            var remaining = ScanInterval - scan.Elapsed;
+            if (remaining > TimeSpan.Zero)
+                await _wake.WaitAsync(remaining, ct).ConfigureAwait(false);
 
             // Every commit pings every PC, this one too: the pings a round gathered are one more round, not one each.
             while (_wake.Wait(0))
             {
             }
 
-            if (!_pushWanted && !_pullWanted)
+            if (scan.Elapsed >= ScanInterval)
             {
-                _pushWanted = _pullWanted = true; // The periodic scan.
+                scan.Restart();
+                _pushWanted = _pullWanted = true;
             }
         }
     }
@@ -492,6 +500,11 @@ public sealed partial class HubSync : IAsyncDisposable
             _lastSyncedUtc = DateTime.UtcNow;
             ReportProgress(false, "Up to date");
         }
+        catch (OperationCanceledException)
+        {
+            ReportProgress(false, "Sync cancelled");
+            throw;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             ReportProgress(false, "Sync failed", error: ex.Message);
@@ -504,6 +517,7 @@ public sealed partial class HubSync : IAsyncDisposable
         await _work.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            if (!_pushWanted && !_pullWanted) return;
             ReportProgress(true, "Checking hub…");
             if (_me == Guid.Empty)
             {
@@ -557,6 +571,7 @@ public sealed partial class HubSync : IAsyncDisposable
 
     private async Task PushAsync(CancellationToken ct)
     {
+        var timer = Stopwatch.StartNew();
         var pending = new List<(ISessionFiles Backend, LocalSession Local, SyncedSession? Known)>();
         foreach (var backend in _backends.Values)
         {
@@ -573,6 +588,7 @@ public sealed partial class HubSync : IAsyncDisposable
             }
         }
 
+        Trace.WriteLine($"Hub scan {pending.Count} pending: {timer.ElapsedMilliseconds} ms");
         await PushManyAsync(pending, ct).ConfigureAwait(false);
     }
 
@@ -981,8 +997,10 @@ public sealed partial class HubSync : IAsyncDisposable
             since = _state.Seq;
         }
 
+        var timer = Stopwatch.StartNew();
         var changes = await _client.ChangesAsync(since, ct).ConfigureAwait(false);
         await ApplyManyAsync(changes.Sessions, ct).ConfigureAwait(false);
+        Trace.WriteLine($"Hub pull {changes.Sessions.Count}: {timer.ElapsedMilliseconds} ms");
 
         foreach (var state in changes.States)
         {
@@ -1200,7 +1218,7 @@ public sealed partial class HubSync : IAsyncDisposable
 
         // Changed here since the last sync too: the upload sorts it out (adds to it, or forks).
         var stamp = backend.StampOf(remote.SessionId);
-        if (mode == Fetch.Normal && stamp is not null && known is not null && stamp != known.Stamp) return Verdict.Skip;
+        if (mode == Fetch.Normal && stamp is not null && known is not null && stamp != known.Stamp) return Verdict.LeaveToUpload;
 
         if (backend.InUse(remote.SessionId)) return Verdict.InUse;
 
@@ -1396,6 +1414,7 @@ public sealed partial class HubSync : IAsyncDisposable
     {
         try
         {
+            var timer = Stopwatch.StartNew();
             string json;
             lock (_state)
             {
@@ -1406,6 +1425,7 @@ public sealed partial class HubSync : IAsyncDisposable
             var temp = _statePath + ".tmp";
             File.WriteAllText(temp, json, Encoding.UTF8);
             File.Move(temp, _statePath, overwrite: true);
+            Trace.WriteLine($"Hub checkpoint: {timer.ElapsedMilliseconds} ms");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -1468,7 +1488,7 @@ internal sealed partial class HubSyncJson : JsonSerializerContext;
 internal enum Verdict
 {
     /// <summary>
-    /// Nothing: this PC has that version, or is writing it, or changed it since (the upload sorts that out).
+    /// Nothing: this PC has that version or is writing it.
     /// </summary>
     Skip,
 
@@ -1478,7 +1498,7 @@ internal enum Verdict
     InUse,
 
     /// <summary>
-    /// An opaque copy here the hub never had from this PC: the upload compares the two.
+    /// A local edit or an opaque copy that needs comparison during upload.
     /// </summary>
     LeaveToUpload,
 

@@ -1650,11 +1650,14 @@
                 <!-- Sync progress: bar folds open while syncing; status text shows last sync time or active item. -->
                 <StackPanel Margin="0,0,0,10" IsVisible="{Binding Hub.HasSyncPhaseText}">
                   <StackPanel c:Fold.IsOpen="{Binding Hub.IsSyncing}" IsVisible="False" Margin="0,0,0,6">
-                    <c:SyncBar Height="5"
+                    <Grid ColumnDefinitions="Auto,*">
+                      <c:PixelSpinner IsVisible="{Binding Hub.IsSyncing}" Width="13" Height="13" Margin="0,0,8,0" Foreground="{DynamicResource AccentBrush}" />
+                      <c:SyncBar Grid.Column="1" Height="5" VerticalAlignment="Center"
                                IsIndeterminate="{Binding Hub.IsSyncIndeterminate}"
                                Fraction="{Binding Hub.SyncFraction}"
                                TrackBrush="{DynamicResource BarTrackBrush}"
                                FillBrush="{DynamicResource AccentBrush}" />
+                    </Grid>
                   </StackPanel>
                   <TextBlock Text="{Binding Hub.SyncPhaseText}" Classes="rowhint" Margin="0" TextTrimming="CharacterEllipsis" />
                 </StackPanel>

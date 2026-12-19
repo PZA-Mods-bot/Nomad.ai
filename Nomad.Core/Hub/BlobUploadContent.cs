@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using Nomad.Hub.Contracts;
@@ -58,5 +59,39 @@ internal sealed class BlobUploadContent : HttpContent
         file.Position = upload.Start;
         var content = new LimitedStream(file, upload.Frame.Length);
         await content.CopyToAsync(stream, ct).ConfigureAwait(false);
+    }
+}
+
+/// <summary>Compress as the HTTP transport reads, without buffering a batch or seeking its source.</summary>
+internal sealed class GzipContent : HttpContent
+{
+    private readonly HttpContent _source;
+
+    public GzipContent(HttpContent source)
+    {
+        _source = source;
+        Headers.ContentType = source.Headers.ContentType;
+        Headers.ContentEncoding.Add("gzip");
+    }
+
+    protected override bool TryComputeLength(out long length)
+    {
+        length = 0;
+        return false;
+    }
+
+    protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+        SerializeToStreamAsync(stream, context, CancellationToken.None);
+
+    protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken ct)
+    {
+        await using var gzip = new GZipStream(stream, CompressionLevel.Fastest, leaveOpen: true);
+        await _source.CopyToAsync(gzip, ct).ConfigureAwait(false);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _source.Dispose();
+        base.Dispose(disposing);
     }
 }

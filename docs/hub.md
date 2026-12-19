@@ -265,6 +265,13 @@ Built and pushed by a GitHub Actions workflow next to the app's release workflow
 | `GET/DELETE /api/devices` | List / revoke devices |
 | `/hubs/nomad` | Presence, leases, change pings, relay |
 
+When `/api/info` advertises `compressedSync`, the desktop streams gzip uploads for blobs and bulk
+sync JSON. The hub also negotiates gzip responses for sync over HTTPS. Bulk fetch accepts an optional
+`offsets` map from blob hash to byte count. For a growing transcript the desktop copies that many
+bytes from its previous file, appends the returned suffix in a temporary file and checks the full
+SHA-256 before applying it. A mismatch falls back to a full fetch. Older hubs receive ordinary
+requests and full downloads.
+
 ## 13. Open questions
 
 None left for the design. One thing to work out while building: how to carry an OpenCode Rewind to another

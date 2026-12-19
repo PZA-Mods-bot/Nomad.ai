@@ -294,7 +294,15 @@ public sealed partial class HubViewModel : ObservableObject
         backends.Add(new AntigravityFiles(AntigravityFiles.DefaultHome, () => _antigravitySessions));
 
         var statePath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_main.SettingsPath))!, "hub-sync.json");
-        _sync = new HubSync(new HubClient(url, secret), backends, statePath, (_, id) => _busy.ContainsKey(id));
+        _sync = new HubSync(new HubClient(url, secret), backends, statePath, (_, id) => _busy.ContainsKey(id))
+        {
+            Priority = id =>
+            {
+                if (_main.Current?.SessionId == id) return 0;
+                lock (_archived) if (_archived.Contains(id)) return 3;
+                lock (_pinned) return _pinned.Contains(id) ? 1 : 2;
+            },
+        };
         _sync.Status += s => Dispatcher.UIThread.Post(() => Status = s);
         _sync.ProgressChanged += p => Dispatcher.UIThread.Post(() => ApplyProgress(p));
         _sync.SessionSynced += (_, id) => Dispatcher.UIThread.Post(() => _main.OnHubSessionSyncChanged(id));
@@ -640,8 +648,11 @@ public sealed partial class HubViewModel : ObservableObject
                 _ = sync.SetStateAsync(_main.BackendOf(id), id, key, null);
             }
 
-            before.Clear();
-            before.UnionWith(current);
+            lock (before)
+            {
+                before.Clear();
+                before.UnionWith(current);
+            }
         }
     }
 
@@ -667,12 +678,12 @@ public sealed partial class HubViewModel : ObservableObject
         if (on)
         {
             list.Add(state.SessionId);
-            known.Add(state.SessionId);
+            lock (known) known.Add(state.SessionId);
         }
         else
         {
             list.Remove(state.SessionId);
-            known.Remove(state.SessionId);
+            lock (known) known.Remove(state.SessionId);
         }
 
         _main.OnHubStateChanged(state.SessionId, state.Key, on);

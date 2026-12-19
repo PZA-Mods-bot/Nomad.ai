@@ -3,6 +3,11 @@
 Released with tags `v<version>` by `.github/workflows/release.yml`, which needs a non-empty `## v<version>` section here.
 Newest first: the newest heading is also the version of local builds (`Directory.Build.props`).
 
+## v4.3.1
+
+- Desktop and Android now show the Claude logo for Claude Code, the ChatGPT logo for Codex and the Antigravity logo for Gemini.
+- On desktop, choose **Default** under **Settings › Agents › New sessions › Default effort** to let the agent choose reasoning effort. Codex uses its configured effort or the model's default. Nomad now remembers Default for individual models, too.
+
 ## v4.3.0
 
 - Desktop: a whip, as an easter egg (Settings › Appearance › Whip, off by default). It hangs beside the chat: drag it off its peg and swing it, and every crack tells the agent to work faster.

@@ -3,6 +3,13 @@
 Released with tags `v<version>` by `.github/workflows/release.yml`, which needs a non-empty `## v<version>` section here.
 Newest first: the newest heading is also the version of local builds (`Directory.Build.props`).
 
+## v4.4.0
+
+- Hub sync uses less data on the road. Updated desktops and hubs compress transfers and download just the new part of a growing transcript. If the reconstructed file fails verification, Nomad downloads the full copy.
+- Nomad prepares sessions while earlier uploads are in flight, prioritizes pinned and recent chats, and avoids a full local scan on every hub notification.
+- Settings › Hub shows an animated spinner alongside sync progress.
+- Self-hosting? Update the hub and desktop for the bandwidth savings. Older hubs still work.
+
 ## v4.3.1
 
 - Desktop and Android now show the Claude logo for Claude Code, the ChatGPT logo for Codex and the Antigravity logo for Gemini.

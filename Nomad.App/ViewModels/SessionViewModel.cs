@@ -1030,10 +1030,8 @@ public sealed partial class SessionViewModel : ObservableObject
     public ObservableCollection<MenuOption> ModeOptions { get; } = [];
 
     /// <summary>
-    /// The effort slider's thumb, 0 (Low) to 4 (Max). It moves freely while dragged; the nearest stop
-    /// becomes the effort, and <see cref="SnapEffort"/> settles the thumb on it when released.
-    /// "Default" (no effort flag) sits at High, which is what the CLI picks. On OpenCode the stops are Default (no
-    /// variant: the model's own default) and then the model's variants.
+    /// The slider starts at Default (no override). While dragging, the nearest stop determines the effort.
+    /// <see cref="SnapEffort"/> settles the thumb on release.
     /// </summary>
     public double EffortPosition
     {
@@ -1055,9 +1053,11 @@ public sealed partial class SessionViewModel : ObservableObject
 
     public void SnapEffort() => EffortPosition = Math.Round(EffortPosition);
 
-    private IReadOnlyList<EffortOption> _effortStops = Catalog.EffortLevels;
+    private IReadOnlyList<EffortOption> _effortStops = Catalog.Efforts;
 
-    /// <summary>The effort slider's stops, left to right: Claude's five levels, or Default and the OpenCode model's variants.</summary>
+    /// <summary>
+    /// Default followed by the levels available for this model.
+    /// </summary>
     public IReadOnlyList<EffortOption> EffortStops => _effortStops;
 
     /// <summary>The slider's last stop.</summary>
@@ -1066,15 +1066,14 @@ public sealed partial class SessionViewModel : ObservableObject
     /// <summary>There is an effort to choose: always on Claude Code; on OpenCode when the model has variants.</summary>
     public bool HasEffortLevels => _effortStops.Count > 1;
 
-    public string EffortToolTip => Backend switch
-    {
-        AgentBackends.OpenCode => "Effort (this model's variants in OpenCode)",
-        AgentBackends.Codex => "Reasoning effort (this model's levels in Codex)",
-        AgentBackends.Antigravity => "Antigravity thinking level",
-        _ => "Effort (Low to Max)",
-    };
+    /// <summary>
+    /// Explains the leftmost stop even when an explicit level is selected.
+    /// </summary>
+    public string EffortToolTip => "Default lets the agent choose the reasoning effort for this model.";
 
-    /// <summary>The stops follow the agent and, on OpenCode and Codex, the model; the thumb goes to the current effort among them.</summary>
+    /// <summary>
+    /// Update the available levels and align the thumb with the selected effort.
+    /// </summary>
     private void RefreshEffortStops()
     {
         IReadOnlyList<EffortOption> stops = Backend switch
@@ -1082,7 +1081,7 @@ public sealed partial class SessionViewModel : ObservableObject
             AgentBackends.OpenCode => [Catalog.Efforts[0], .. (OpenCodeCatalog.Find(Model)?.Variants ?? []).Select(v => new EffortOption(v, Catalog.EffortName(v)))],
             AgentBackends.Codex => [Catalog.Efforts[0], .. (CodexCatalog.Find(Model)?.Efforts ?? []).Select(v => new EffortOption(v, Catalog.EffortName(v)))],
             AgentBackends.Antigravity => Catalog.AntigravityEfforts(Model),
-            _ => Catalog.EffortLevels,
+            _ => Catalog.Efforts,
         };
         if (stops.Select(s => s.Id).SequenceEqual(_effortStops.Select(s => s.Id)))
         {
@@ -1094,7 +1093,6 @@ public sealed partial class SessionViewModel : ObservableObject
         OnPropertyChanged(nameof(EffortMaximum));
         OnPropertyChanged(nameof(HasEffortLevels));
         OnPropertyChanged(nameof(ShowMenuEffort));
-        OnPropertyChanged(nameof(EffortToolTip));
         _effortPosition = EffortIndex(Effort);
         OnPropertyChanged(nameof(EffortPosition));
     }
@@ -3448,6 +3446,9 @@ public sealed partial class SessionViewModel : ObservableObject
                 _restartRequired |= !await antigravity.SetModelAsync(id);
                 Model = id;
                 var effort = _main.EffortFor(id);
+
+                // The CLI has no reset option for a previously selected thinking level.
+                if (effort.Length == 0 && Effort.Length > 0) _restartRequired = true;
                 if (!_restartRequired) _restartRequired = !await antigravity.SetEffortAsync(effort);
 
                 Effort = effort;
@@ -3567,13 +3568,12 @@ public sealed partial class SessionViewModel : ObservableObject
             return;
         }
 
-        // Claude Code has no flag that clears the effort: back to Default needs a restart. OpenCode takes a variant
-        // (or none) with each prompt.
+        // Claude Code and Antigravity need a restart to clear an explicit level.
         if (IsAntigravity && _backend is { IsProcessRunning: true } antigravity && !_restartRequired)
         {
             try
             {
-                _restartRequired = !await antigravity.SetEffortAsync(id);
+                _restartRequired = id.Length == 0 || !await antigravity.SetEffortAsync(id);
             }
             catch (InvalidOperationException ex)
             {

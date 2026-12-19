@@ -2458,7 +2458,7 @@
                 Margin="0,0,6,0"
                 ToolTip.Tip="{Binding BackendToolTip}">
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <c:Icon Size="13" Data="{StaticResource IconAgent}" />
+            <c:AgentLogo Size="13" Backend="{Binding Backend}" />
             <TextBlock Classes="status branchtext" Text="{Binding BackendName}" VerticalAlignment="Center" />
           </StackPanel>
           <Button.Flyout>
@@ -2469,13 +2469,14 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:MenuOption">
                       <Button Theme="{StaticResource MenuItemButton}" Click="OnBackendOptionClick" Padding="8,3">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <StackPanel>
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                          <c:AgentLogo Size="14" Backend="{Binding Id}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                          <StackPanel Grid.Column="1">
                             <TextBlock Text="{Binding Label}" />
                             <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap"
                                        FontSize="{DynamicResource UiFontSizeSmall}" FontWeight="Normal" Margin="0,1,0,0" />
                           </StackPanel>
-                          <c:Icon Grid.Column="1" Size="13" Data="{StaticResource IconCheck}" Stroke="{DynamicResource CheckBrush}"
+                          <c:Icon Grid.Column="2" Size="13" Data="{StaticResource IconCheck}" Stroke="{DynamicResource CheckBrush}"
                                   IsVisible="{Binding IsSelected}" VerticalAlignment="Top" Margin="8,1,0,0" />
                         </Grid>
                       </Button>
@@ -2507,7 +2508,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- Effort: a tactile pill slider, Low to Max (on OpenCode, the model's variants). -->
+        <!-- Effort: Default followed by the levels for this model. -->
         <StackPanel Orientation="Horizontal" Spacing="8" Classes="effortstrip" Classes.none="{Binding !HasEffortLevels}" ToolTip.Tip="{Binding EffortToolTip}">
           <c:FillSlider Name="EffortSlider"
                         Width="168" Height="24"

@@ -114,7 +114,9 @@ public sealed partial class NomadSettings
     /// <summary>low | medium | high | xhigh | max; empty = leave it to the CLI. Medium as in the original app.</summary>
     public string DefaultEffort { get; set; } = "medium";
 
-    /// <summary>The effort last chosen with each model (model id → effort); a model without one starts at high.</summary>
+    /// <summary>
+    /// Last effort chosen per model. An empty value delegates to the agent. Missing entries use DefaultEffort.
+    /// </summary>
     public Dictionary<string, string> EffortByModel { get; set; } = [];
 
     // Agents

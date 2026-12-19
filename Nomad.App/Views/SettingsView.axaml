@@ -1302,7 +1302,8 @@
               <Grid Classes="row" ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">
                   <TextBlock Text="Default effort" Classes="rowlabel" />
-                  <TextBlock Text="Starting reasoning effort for new sessions when the model supports it. Each model remembers the effort you last chose with it." Classes="rowhint" />
+                  <TextBlock Classes="rowhint" TextWrapping="Wrap"
+                             Text="Default lets the agent choose reasoning effort. Codex uses its configured effort or the model's default. Changing this setting resets the default model's saved choice. Other models keep theirs." />
                 </StackPanel>
                 <ComboBox Grid.Column="1" ItemsSource="{Binding Efforts}" SelectedItem="{Binding DefaultEffort}">
                   <ComboBox.ItemTemplate>

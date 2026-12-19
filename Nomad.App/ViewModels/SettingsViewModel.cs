@@ -511,20 +511,30 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    partial void OnDefaultEffortChanged(EffortOption value) => Apply(
-        s =>
+    /// <summary>
+    /// Apply a new default to the draft and clear the override for the selected starting model.
+    /// </summary>
+    partial void OnDefaultEffortChanged(EffortOption value)
+    {
+        if (!_loaded) return;
+
+        _main.SetDefaultEffort(value.Id, StartingModelId());
+    }
+
+    /// <summary>
+    /// Resolve the agent's default model when the picker delegates the choice to the agent.
+    /// </summary>
+    private string? StartingModelId()
+    {
+        if (DefaultModel is { Id.Length: > 0 } model) return model.Id;
+
+        return DefaultBackend.Id switch
         {
-            // Choosing a new default effort clears the current default model's saved override so it takes effect right away.
-            s.DefaultEffort = value.Id;
-            if (DefaultModel is { Id.Length: > 0 } current)
-            {
-                foreach (var key in s.EffortByModel.Keys.Where(k => string.Equals(k, current.Id, StringComparison.OrdinalIgnoreCase)).ToList())
-                {
-                    s.EffortByModel.Remove(key);
-                }
-            }
-        },
-        appearance: false);
+            Nomad.Core.Agents.AgentBackends.Codex => CodexCatalog.DefaultModel,
+            Nomad.Core.Agents.AgentBackends.OpenCode => OpenCodeCatalog.DefaultModel,
+            _ => null,
+        };
+    }
 
     // ------------------------------------------------------------------ Claude Code › Remote Control
 

@@ -106,9 +106,6 @@ public static class Catalog
         new("max", "Max"),
     ];
 
-    /// <summary>The effort slider's stops, left to right (Efforts without "Default").</summary>
-    public static readonly IReadOnlyList<EffortOption> EffortLevels = [.. Efforts.Where(e => e.Id.Length > 0)];
-
     /// <summary>
     /// The Gemini models shown for Antigravity. The CLI checks the signed-in account's access.
     /// </summary>
@@ -137,7 +134,7 @@ public static class Catalog
     /// The thinking levels for the Gemini models shown in Nomad.
     /// </summary>
     public static IReadOnlyList<EffortOption> AntigravityEfforts(string model) =>
-        [.. EffortLevels.Take(model is "gemini-4-neon" or "gemini-4-hydrogen" ? 4 : 3)];
+        [.. Efforts.Take(model is "gemini-4-neon" or "gemini-4-hydrogen" ? 5 : 4)];
 
     public static string ModelName(string? id)
     {

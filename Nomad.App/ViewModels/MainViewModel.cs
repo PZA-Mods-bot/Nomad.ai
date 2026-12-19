@@ -865,48 +865,48 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     public string EffortFor(string model)
     {
-        var fallback = Settings.DefaultEffort;
-        if (Nomad.Core.OpenCode.OpenCodeBackend.IsOpenCodeModel(model))
-        {
-            var info = OpenCodeCatalog.Find(model);
-            if (Settings.EffortByModel.TryGetValue(model.ToLowerInvariant(), out var variant)
-                && (info is null || info.Variants.Contains(variant)))
-            {
-                return variant;
-            }
+        var fallback = Settings.DefaultEffort ?? "";
+        var saved = Settings.EffortByModel.GetValueOrDefault(model.ToLowerInvariant());
+        if (saved == "") return "";
 
-            return info is not null && !string.IsNullOrEmpty(fallback) && info.Variants.Contains(fallback) ? fallback : "";
-        }
+        if (Nomad.Core.OpenCode.OpenCodeBackend.IsOpenCodeModel(model))
+            return SupportedEffort(OpenCodeCatalog.Find(model)?.Variants, saved, fallback);
 
         if (CodexCatalog.IsCodexModel(model))
-        {
-            var info = CodexCatalog.Find(model);
-            if (Settings.EffortByModel.TryGetValue(model.ToLowerInvariant(), out var level)
-                && (info is null || info.Efforts.Contains(level)))
-            {
-                return level;
-            }
-
-            return info is not null && !string.IsNullOrEmpty(fallback) && info.Efforts.Contains(fallback) ? fallback : "";
-        }
+            return SupportedEffort(CodexCatalog.Find(model)?.Efforts, saved, fallback);
 
         if (Catalog.AntigravityModels.Any(option => option.Id == model))
-        {
-            var efforts = Catalog.AntigravityEfforts(model);
-            if (Settings.EffortByModel.TryGetValue(model, out var thinking) && efforts.Any(option => option.Id == thinking))
-            {
-                return thinking;
-            }
+            return SupportedEffort(Catalog.AntigravityEfforts(model).Select(option => option.Id), saved, fallback);
 
-            return !string.IsNullOrEmpty(fallback) && efforts.Any(option => option.Id == fallback) ? fallback : "high";
+        return saved ?? fallback;
+    }
+
+    /// <summary>
+    /// Trust a saved level while the catalogue loads. Only apply a global level the model advertises.
+    /// </summary>
+    private static string SupportedEffort(IEnumerable<string>? levels, string? saved, string fallback)
+    {
+        if (levels is null) return saved ?? "";
+        if (saved is not null && levels.Contains(saved)) return saved;
+
+        return levels.Contains(fallback) ? fallback : "";
+    }
+
+    /// <summary>
+    /// Let the new default take effect for the starting model while preserving other models' choices.
+    /// </summary>
+    public void SetDefaultEffort(string effort, string? model)
+    {
+        Settings.DefaultEffort = effort;
+        if (!string.IsNullOrEmpty(model))
+        {
+            var keys = Settings.EffortByModel.Keys.Where(k => string.Equals(k, model, StringComparison.OrdinalIgnoreCase)).ToList();
+            foreach (var key in keys) Settings.EffortByModel.Remove(key);
         }
 
-        if (Settings.EffortByModel.TryGetValue(model.ToLowerInvariant(), out var effort))
-        {
-            return effort;
-        }
+        if (DraftSession is { IsNew: true } draft) draft.Effort = EffortFor(draft.Model);
 
-        return !string.IsNullOrEmpty(fallback) ? fallback : "high";
+        SaveSettings();
     }
 
     public void RememberEffort(string model, string effort)

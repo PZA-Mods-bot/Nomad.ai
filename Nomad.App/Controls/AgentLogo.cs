@@ -7,9 +7,7 @@ using Nomad.Core.Agents;
 namespace Nomad.App.Controls;
 
 /// <summary>
-/// The logo of the agent a session runs on (<see cref="AgentBackends"/>), from the 16×16 geometries in
-/// Theme/Icons.axaml: Claude's spark in its orange, OpenCode's framed block and Codex's terminal prompt in the text
-/// colours (so they follow the theme).
+/// Draws the session's provider mark, using theme colours for ChatGPT and OpenCode.
 /// </summary>
 public sealed class AgentLogo : Control
 {
@@ -86,7 +84,7 @@ public sealed class AgentLogo : Control
             return;
         }
 
-        var scale = Size / 16.0;
+        var scale = Size / 24.0;
         var offset = new Point((Bounds.Width - Size) / 2, (Bounds.Height - Size) / 2);
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offset.X, offset.Y)))
         {
@@ -107,12 +105,12 @@ public sealed class AgentLogo : Control
 
         if (backend == AgentBackends.Codex)
         {
-            return Collect(Part("IconCodexFrame", "TextMutedBrush"), Part("IconCodexPrompt", "TextPrimaryBrush"));
+            return Collect(Part("IconChatGPT", "TextPrimaryBrush"));
         }
 
         if (backend == AgentBackends.Antigravity)
         {
-            return Collect(Part("IconAntigravity", "TextPrimaryBrush"));
+            return Collect(Part("IconAntigravity", "AntigravityBrandBrush"));
         }
 
         return Collect(Part("IconClaude", "ClaudeBrandBrush"));
@@ -123,10 +121,21 @@ public sealed class AgentLogo : Control
         if (this.TryFindResource(geometry, out var g) && g is Geometry data
             && this.TryFindResource(brush, ActualThemeVariant, out var b) && b is IBrush fill)
         {
-            var alpha = FillOpacity;
+            var alpha = Math.Clamp(FillOpacity, 0, 1);
             if (alpha < 1.0 && fill is ISolidColorBrush solid)
             {
-                fill = new ImmutableSolidColorBrush(solid.Color, solid.Opacity * Math.Clamp(alpha, 0, 1));
+                fill = new ImmutableSolidColorBrush(solid.Color, solid.Opacity * alpha);
+            }
+
+            if (alpha < 1.0 && fill is LinearGradientBrush gradient)
+            {
+                fill = new LinearGradientBrush
+                {
+                    StartPoint = gradient.StartPoint,
+                    EndPoint = gradient.EndPoint,
+                    GradientStops = gradient.GradientStops,
+                    Opacity = gradient.Opacity * alpha,
+                };
             }
 
             return (data, fill);

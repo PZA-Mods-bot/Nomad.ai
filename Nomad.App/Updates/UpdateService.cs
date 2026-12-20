@@ -42,6 +42,12 @@ public sealed partial class UpdateService : ObservableObject
 
     private static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
 
+    /// <summary>
+    /// Version whose apply just failed when Velopack restarted this process; suppressed from automatic restarts to
+    /// prevent a restart loop while still letting the user retry manually.
+    /// </summary>
+    private readonly string? _failedAutoRestartVersion;
+
     private readonly MainViewModel _main;
     private readonly HttpClient _http;
     private UpdateManager? _manager;
@@ -66,6 +72,11 @@ public sealed partial class UpdateService : ObservableObject
         // Velopack marks Linux AppImages as portable even when it has detected a valid installation.
         IsPortable = !OperatingSystem.IsLinux() && _manager is { IsInstalled: true, IsPortable: true };
         IsInstalled = _manager is { IsInstalled: true } && !IsPortable;
+        if (IsInstalled && Program.RestartedByUpdater && _manager?.UpdatePendingRestart is { } pending)
+        {
+            _failedAutoRestartVersion = pending.Version.ToString();
+        }
+
         CurrentVersion = _manager is { IsInstalled: true, CurrentVersion: { } installed }
             ? installed.ToString()
             : typeof(UpdateService).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
@@ -382,9 +393,18 @@ public sealed partial class UpdateService : ObservableObject
         }
     }
 
-    /// <summary>The automatic restart: only when it would interrupt nothing (<see cref="MainViewModel.CanRestartQuietly"/>).</summary>
+    /// <summary>
+    /// The automatic restart: only when it would interrupt nothing (<see cref="MainViewModel.CanRestartQuietly"/>)
+    /// and this version did not just fail to apply on the previous restart.
+    /// </summary>
     private void RestartWhenIdle()
     {
+        if (_failedAutoRestartVersion is not null && _failedAutoRestartVersion == AvailableVersion)
+        {
+            Status = $"Could not install Nomad.ai {AvailableVersion} automatically (another app may be using its folder). Click Restart to try again.";
+            return;
+        }
+
         if (!_main.CanRestartQuietly)
         {
             Status = $"Nomad.ai {AvailableVersion} is downloaded: restart to update, or it is installed when Nomad.ai closes.";

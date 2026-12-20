@@ -24,6 +24,11 @@ internal static class Program
     /// <summary>A debug run, started with <c>--dev-*</c> options: construction stripes behind the title bar mark it.</summary>
     public static bool IsDebugRun { get; private set; }
 
+    /// <summary>
+    /// Whether Velopack just restarted this process after an update apply attempt (succeeded or failed).
+    /// </summary>
+    public static bool RestartedByUpdater { get; private set; }
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -31,26 +36,39 @@ internal static class Program
 
         // An agent (Antigravity) started this copy as its chat-tools server: relay to the Nomad that named the pipe, nothing else.
         if (args is [Nomad.Core.Agents.ChatBridge.Argument, var pipe, var chatKey])
+        {
+            LeaveInstallDirectory();
             return Nomad.Core.Agents.ChatBridge.Relay(pipe, chatKey);
+        }
 
-        // First: Velopack runs its install, update and uninstall hooks here and may exit; an update downloaded
-        // earlier but not applied yet is applied now and Nomad restarts into it (UpdateService).
-        Velopack.VelopackApp.Build().Run();
+        // Velopack's install/update/uninstall fast-exit hooks run before SingleInstance (Update.exe invokes
+        // --veloapp-obsolete while the old instance is still alive) and exit inside Run().
+        if (IsVelopackHook(args))
+        {
+            Velopack.VelopackApp.Build().Run();
+            return 0;
+        }
 
-        // Folders saved to PATH after Explorer started (a fresh Git install) reach git, gh and the agent CLIs' shells too.
-        SavedPath.Refresh();
-
-        // A notification clicked names its session. Already running: that window comes to the front instead (on it).
+        // A notification clicked names its session. Already running: hand off to that window before VelopackApp.Run()
+        // so AutoApplyOnStartup cannot kill the running Nomad and its active turns.
         LaunchSessionId = WindowsToast.SessionFromLaunch(args);
         IsDebugRun = args.Any(a => a.StartsWith("--dev-", StringComparison.Ordinal));
         if (!IsDebugRun)
         {
             Instance = SingleInstance.Claim(LaunchSessionId);
-            if (Instance is null)
-            {
-                return 0;
-            }
+            if (Instance is null) return 0;
         }
+
+        // Velopack startup housekeeping and applying a downloaded update left behind by an earlier exit.
+        Velopack.VelopackApp.Build()
+            .SetAutoApplyOnStartup(!IsDebugRun)
+            .OnRestarted(_ => RestartedByUpdater = true)
+            .Run();
+
+        if (!IsDebugRun) LeaveInstallDirectory();
+
+        // Folders saved to PATH after Explorer started (a fresh Git install) reach git, gh and the agent CLIs' shells too.
+        SavedPath.Refresh();
 
         Dev = DevOptions.Parse(args);
         PerfProbe.Mark("mainMs", entered);
@@ -67,6 +85,40 @@ internal static class Program
             Nomad.Core.OpenCode.OpenCodeServer.KillShared();
             Nomad.Core.Codex.CodexServer.KillShared();
             Instance?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="args"/> invokes one of Velopack's fast-exit lifecycle hooks (<c>--veloapp-*</c> or
+    /// <c>--squirrel-*</c>).
+    /// </summary>
+    private static bool IsVelopackHook(string[] args) =>
+        args.Length >= 2
+        && (args[0].StartsWith("--veloapp-", StringComparison.OrdinalIgnoreCase)
+            || args[0].StartsWith("--squirrel-", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Moves the working directory out of the install folder so child apps launched from Nomad (viewers, browsers,
+    /// tools) do not inherit <c>current\</c> as their working directory and block Velopack from replacing it on update.
+    /// </summary>
+    private static void LeaveInstallDirectory()
+    {
+        try
+        {
+            var installDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppContext.BaseDirectory));
+            var currentDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Environment.CurrentDirectory));
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var inside = string.Equals(currentDir, installDir, comparison)
+                || currentDir.StartsWith(installDir + Path.DirectorySeparatorChar, comparison);
+            if (!inside) return;
+
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var target = !string.IsNullOrEmpty(home) && Directory.Exists(home) ? home : Path.GetTempPath();
+            Environment.CurrentDirectory = target;
+        }
+        catch (Exception)
+        {
+            // Best-effort: never fail startup if the working directory cannot be read or changed.
         }
     }
 

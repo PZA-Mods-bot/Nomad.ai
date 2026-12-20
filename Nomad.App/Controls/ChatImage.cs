@@ -77,6 +77,11 @@ public sealed class ChatImage : Border
     private CancellationTokenSource? _loading;
     private bool _attached;
 
+    /// <summary>
+    /// Whether the shown bitmap has been handed out (for preview, copy, or save), so another control or async action may still use it.
+    /// </summary>
+    private bool _bitmapShared;
+
     public ChatImage()
     {
         Classes.Add("tap"); // The transcript's text-selection helper leaves image clicks alone.
@@ -95,7 +100,7 @@ public sealed class ChatImage : Border
         Fold.SetIsOpen(_status, true);
         Tapped += (_, e) =>
         {
-            if (Bitmap is not null)
+            if (ShownBitmap is not null)
             {
                 RaiseEvent(new RoutedEventArgs(PreviewRequestedEvent));
                 e.Handled = true;
@@ -120,12 +125,29 @@ public sealed class ChatImage : Border
             }
         };
         ContextMenu = new ContextMenu { Items = { copy, save } };
-        ContextRequested += (_, e) => e.Handled = Bitmap is null; // nothing to offer until it has loaded
+        ContextRequested += (_, e) => e.Handled = ShownBitmap is null; // nothing to offer until it has loaded
     }
 
     public string? Source { get => GetValue(SourceProperty); set => SetValue(SourceProperty, value); }
     public string? Caption { get => GetValue(CaptionProperty); set => SetValue(CaptionProperty, value); }
-    public Bitmap? Bitmap => _image.Source as Bitmap;
+
+    /// <summary>
+    /// The decoded image, once loaded. Reading it marks the bitmap as shared so <see cref="ChatImage"/> leaves its disposal to the GC.
+    /// </summary>
+    public Bitmap? Bitmap
+    {
+        get
+        {
+            var bitmap = ShownBitmap;
+            if (bitmap is not null) _bitmapShared = true;
+            return bitmap;
+        }
+    }
+
+    /// <summary>
+    /// The bitmap currently shown by the inner <see cref="Image"/>, for internal checks that do not hand it out.
+    /// </summary>
+    private Bitmap? ShownBitmap => _image.Source as Bitmap;
 
     // The file as it came (the shown bitmap is scaled down to 1600 pixels wide), and its extension.
     private byte[]? _bytes;
@@ -159,6 +181,9 @@ public sealed class ChatImage : Border
         base.OnPropertyChanged(change);
         if (change.Property != SourceProperty && change.Property != BaseDirectoryProperty) return;
 
+        // Detaching from the visual tree clears the inherited BaseDirectory; keep the decoded image until re-attach.
+        if (change.Property == BaseDirectoryProperty && GetBaseDirectory(this) is null && ShownBitmap is not null) return;
+
         ShowLoading();
         if (_attached) _ = LoadAsync();
     }
@@ -167,6 +192,7 @@ public sealed class ChatImage : Border
     {
         base.OnAttachedToVisualTree(e);
         _attached = true;
+        if (ShownBitmap is not null && !IsLoaded(Source, GetBaseDirectory(this))) ShowLoading();
         _ = LoadAsync();
     }
 
@@ -185,7 +211,7 @@ public sealed class ChatImage : Border
     /// Whether the shown image is the one the source and folder name.
     /// </summary>
     private bool IsLoaded(string? source, string? directory) =>
-        Bitmap is not null && _loadedSource == source && _loadedDirectory == directory;
+        ShownBitmap is not null && _loadedSource == source && _loadedDirectory == directory;
 
     /// <summary>
     /// Drops the image of an earlier source and shows the loading line, in the room the new image will take.
@@ -197,14 +223,16 @@ public sealed class ChatImage : Border
         if (IsLoaded(source, directory)) return;
 
         CancelLoading();
-        var previous = Bitmap;
+        var previous = ShownBitmap;
+        var previousShared = _bitmapShared;
+        _bitmapShared = false;
         _image.IsVisible = false;
         Fold.SetIsOpen(_image, false); // hidden first, so a fold still running stops at once
         _image.Transitions = null;
         _image.Height = double.NaN;
         _image.Opacity = 1;
         _image.Source = null;
-        previous?.Dispose();
+        if (!previousShared) previous?.Dispose();
         (_bytes, _extension, _loadedSource, _loadedDirectory) = (null, null, null, null);
 
         var size = SizeBeforeLoading(source, directory);
@@ -275,6 +303,7 @@ public sealed class ChatImage : Border
     /// </summary>
     private void ShowLoaded(Bitmap bitmap, byte[] bytes, string? extension, string source, string? directory)
     {
+        _bitmapShared = false;
         (_bytes, _extension, _loadedSource, _loadedDirectory) = (bytes, extension, source, directory);
         var roomKnown = _room.Source is not null;
         _image.Source = bitmap;

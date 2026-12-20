@@ -214,6 +214,7 @@ public partial class SessionView : UserControl
         base.OnDataContextChanged(e);
         CloseFind(focusComposer: false);
         CloseDocPreview(focusComposer: false);
+        ClosePreview(focusComposer: false);
         Attach(VisualRoot is not null ? Vm : null);
         _follow = true;
         ScrollDownButton.IsVisible = false;
@@ -1381,6 +1382,11 @@ public partial class SessionView : UserControl
     private List<Infrastructure.SavableImage> _previews = [];
     private int _previewIndex;
 
+    /// <summary>
+    /// Incremented on each preview open or close so a delayed cleanup after fade-out cannot clear a newly opened preview.
+    /// </summary>
+    private int _previewGeneration;
+
     private bool IsPreviewOpen => ImagePreview.Classes.Contains("open");
 
     private void OnAttachmentImageTapped(object? sender, TappedEventArgs e)
@@ -1619,6 +1625,7 @@ public partial class SessionView : UserControl
             return;
         }
 
+        _previewGeneration++;
         _previews = images;
         ShowPreview(Math.Max(0, index));
         ImagePreview.Classes.Add("open");
@@ -1704,11 +1711,46 @@ public partial class SessionView : UserControl
     private bool CopyImage(Avalonia.Media.Imaging.Bitmap image) =>
         Infrastructure.PromptImages.CopyImage(image, TopLevel.GetTopLevel(this));
 
-    private void ClosePreview()
+    /// <summary>
+    /// Closes the image preview and releases its bitmap reference once the fade-out finishes (or immediately on session switch).
+    /// </summary>
+    private void ClosePreview(bool focusComposer = true)
     {
+        if (!IsPreviewOpen)
+        {
+            if (!focusComposer)
+            {
+                _previewGeneration++;
+                ClearPreview();
+            }
+
+            return;
+        }
+
+        var generation = ++_previewGeneration;
         ImagePreview.Classes.Remove("open");
         ImagePreview.Focusable = false;
+        if (!focusComposer)
+        {
+            ClearPreview();
+            return;
+        }
+
+        // Wait for the 200 ms fade-out before dropping the source so the image fades out rather than snapping blank.
+        DispatcherTimer.RunOnce(() =>
+        {
+            if (generation == _previewGeneration && !IsPreviewOpen) ClearPreview();
+        }, TimeSpan.FromMilliseconds(220));
         FocusComposerSoon();
+    }
+
+    /// <summary>
+    /// Drops the preview overlay's bitmap references so closed previews neither pin images nor measure stale bitmaps.
+    /// </summary>
+    private void ClearPreview()
+    {
+        PreviewImage.Source = null;
+        _previews = [];
     }
 
     private void OnImagePreviewPressed(object? sender, PointerPressedEventArgs e)

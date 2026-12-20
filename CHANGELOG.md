@@ -3,6 +3,10 @@
 Released with tags `v<version>` by `.github/workflows/release.yml`, which needs a non-empty `## v<version>` section here.
 Newest first: the newest heading is also the version of local builds (`Directory.Build.props`).
 
+## v4.4.1
+
+- Desktop: fixed a crash after previewing a transcript image and then scrolling away or switching chats (the closed preview kept measuring the disposed image bitmap). Closing the image preview now releases its image after fading out, and switching chats closes any open image preview.
+
 ## v4.4.0
 
 - Hub sync uses less data on the road. Updated desktops and hubs compress transfers and download just the new part of a growing transcript. If the reconstructed file fails verification, Nomad downloads the full copy.

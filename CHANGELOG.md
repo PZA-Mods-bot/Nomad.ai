@@ -3,6 +3,12 @@
 Released with tags `v<version>` by `.github/workflows/release.yml`, which needs a non-empty `## v<version>` section here.
 Newest first: the newest heading is also the version of local builds (`Directory.Build.props`).
 
+## v4.5.0
+
+- Desktop: Nomad now leaves its install folder as its working directory on startup, so apps opened from Nomad (like Photos or a browser) no longer lock the folder and block self-updates.
+- Desktop: stopped an automatic restart loop when applying an update fails, leaving the manual "Restart to update" button available to retry.
+- Desktop: clicking a notification or launching Nomad while it is already running now hands off to the existing window before Velopack checks for pending updates, preventing active turns from being killed mid-run.
+
 ## v4.4.1
 
 - Desktop: fixed a crash after previewing a transcript image and then scrolling away or switching chats (the closed preview kept measuring the disposed image bitmap). Closing the image preview now releases its image after fading out, and switching chats closes any open image preview.

@@ -230,7 +230,6 @@ public static class Themes
         Set(palette, "ChatFolder", Color.Parse("#EAB982"));
         Set(palette, "ChatBranch", Color.Parse("#B4A1F5"));
         Set(palette, "ChatWorktree", Color.Parse("#87BDF4"));
-        Set(palette, "ChatEffort", accent == ChatAccent ? DefaultColor("Accent", ThemeVariant.Dark) : accent);
         Set(palette, "InlineCode", Color.Parse("#FAFAFA"));
         Set(palette, "InlineCodeBorder", Color.Parse("#303030"));
         Set(palette, "Unread", accent);

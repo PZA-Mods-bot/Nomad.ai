@@ -704,7 +704,6 @@
       <Setter Property="RoundStops" Value="True" />
       <Setter Property="TickBrush" Value="#55FFFFFF" />
       <Setter Property="TrackBrush" Value="#404040" />
-      <Setter Property="FillBrush" Value="{DynamicResource ChatEffortBrush}" />
       <Setter Property="KnobBrush" Value="White" />
     </Style>
     <Style Selector="c|SessionLayout.chat Grid.tiny c|FillSlider#EffortSlider">

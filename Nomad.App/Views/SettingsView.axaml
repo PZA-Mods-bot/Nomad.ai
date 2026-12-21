@@ -10,16 +10,6 @@
              x:DataType="vm:SettingsViewModel"
              Focusable="True">
 
-  <!-- Flat combo boxes: text + chevron, like the original's font pickers. -->
-  <UserControl.Resources>
-    <SolidColorBrush x:Key="ComboBoxBackground" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBorderBrushFocused" Color="Transparent" />
-  </UserControl.Resources>
-
   <UserControl.Styles>
     <Style Selector="ScrollViewer#PageScroll /template/ ScrollBar:vertical">
       <Setter Property="Margin" Value="0,9,0,9" />
@@ -92,11 +82,10 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="ComboBox">
-      <Setter Property="MinWidth" Value="200" />
-      <Setter Property="HorizontalContentAlignment" Value="Right" />
+      <Setter Property="MinWidth" Value="80" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="FontSize" Value="{DynamicResource UiFontSize}" />
-      <Setter Property="MaxDropDownHeight" Value="420" />
     </Style>
     <!-- Color theme editor: a swatch, the token's name and its hex value; reset shows once it differs from Nomad's. -->
     <Style Selector="TextBlock.colorgroup">

@@ -120,6 +120,45 @@
   </Style>
 
   <!-- Popup menus -->
+  <Style Selector="ComboBox:not(:editable)">
+    <Setter Property="ItemContainerTheme" Value="{StaticResource ChoiceRow}" />
+    <Setter Property="CornerRadius" Value="20" />
+    <Setter Property="MinHeight" Value="35" />
+    <Setter Property="Background" Value="{DynamicResource BgSidebarBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="13,5,11,5" />
+    <Setter Property="MaxDropDownHeight" Value="420" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="9">
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding SelectionBoxItem}"
+                                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center"
+                                TextBlock.TextTrimming="CharacterEllipsis" />
+              <c:Icon Grid.Column="1" Size="14" Data="{StaticResource IconChevronDown}" Stroke="{DynamicResource TextMutedBrush}" />
+            </Grid>
+          </Border>
+          <Popup Name="PART_Popup" IsLightDismissEnabled="True" Placement="BottomEdgeAlignedRight" VerticalOffset="5"
+                 IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+            <Border CornerRadius="15" Background="{DynamicResource BgMenuBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" Padding="6" MinWidth="230" MaxWidth="400" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                    ClipToBounds="True" c:MenuMotion.IsEnabled="True">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+              </ScrollViewer>
+            </Border>
+          </Popup>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ComboBox:pointerover, ComboBox:pressed, ComboBox:dropdownopen">
+    <Setter Property="Background" Value="{DynamicResource BgSelectedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderInputBrush}" />
+  </Style>
   <Style Selector="FlyoutPresenter.menu, ContextMenu, ComboBox /template/ Popup > Border">
     <Setter Property="c:MenuMotion.IsEnabled" Value="True" />
   </Style>

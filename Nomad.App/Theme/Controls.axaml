@@ -6,6 +6,30 @@
     hover and pressed states are exactly the palette's (Bg.Hover etc.) instead of Fluent's.
   -->
 
+  <!-- Reserve the check column on every row so changing selection never shifts the labels. -->
+  <ControlTheme x:Key="ChoiceRow" TargetType="ComboBoxItem">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    <Setter Property="MinHeight" Value="35" />
+    <Setter Property="Padding" Value="12,5" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              TextBlock.TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <c:Icon Grid.Column="1" Name="ChoiceCheck" Data="{StaticResource IconCheck}" Size="14" Stroke="{DynamicResource TextSecondaryBrush}"
+                    IsVisible="{TemplateBinding IsSelected}" VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover, ^:focus-visible">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+    </Style>
+  </ControlTheme>
+
   <!-- Flat button: transparent, Bg.Hover on hover. The base of every Nomad button. -->
   <ControlTheme x:Key="FlatButton" TargetType="Button">
     <Setter Property="Background" Value="Transparent" />

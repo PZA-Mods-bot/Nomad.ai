@@ -11,6 +11,11 @@ public sealed class MarkdownStyle
 
     public double CodeSize { get; init; } = 13;
 
+    /// <summary>
+    /// Use the Chat style's filled code pills and regular monospace weight.
+    /// </summary>
+    public bool ChatStyle { get; init; }
+
     public FontFamily BodyFont { get; init; } = new("fonts:Inter#Inter, Segoe UI");
 
     public FontFamily CodeFont { get; init; } = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, Courier New, monospace");
@@ -26,7 +31,7 @@ public sealed class MarkdownStyle
 
     public double H3 => BodySize;
 
-    public static MarkdownStyle From(string textSize, string uiFont, string codeFont)
+    public static MarkdownStyle From(string textSize, string uiFont, string codeFont, bool chatStyle = false)
     {
         var (body, code) = textSize switch
         {
@@ -39,6 +44,7 @@ public sealed class MarkdownStyle
         {
             BodySize = body,
             CodeSize = code,
+            ChatStyle = chatStyle,
             BodyFont = Fonts.Ui(uiFont),
             CodeFont = Fonts.Code(codeFont),
         };

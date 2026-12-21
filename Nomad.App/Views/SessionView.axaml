@@ -700,6 +700,14 @@
     </Style>
     <Style Selector="c|SessionLayout.chat Button#SendButton">
       <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Background" Value="White" />
+      <Setter Property="Foreground" Value="#181818" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Button#SendButton:pointerover">
+      <Setter Property="Background" Value="#E5E5E5" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Button#SendButton:pressed">
+      <Setter Property="Background" Value="#CCCCCC" />
     </Style>
     <!-- Files being dragged over the session or composer focused: subtle highlight on the frame. -->
     <Style Selector="Border#ComposerBar">

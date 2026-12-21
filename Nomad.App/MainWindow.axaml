@@ -336,6 +336,19 @@
             <Style Selector="Border.chat c|StatusMark, Border.chat c|Ring.switchingmark">
               <Setter Property="Margin" Value="4,0,0,0" />
             </Style>
+            <Style Selector="Border.chat c|StatusMark">
+              <Setter Property="MaxWidth" Value="14" />
+              <Setter Property="Transitions">
+                <Transitions>
+                  <DoubleTransition Property="MaxWidth" Duration="0:0:0.18" Easing="CubicEaseOut" />
+                  <ThicknessTransition Property="Margin" Duration="0:0:0.18" Easing="CubicEaseOut" />
+                </Transitions>
+              </Setter>
+            </Style>
+            <Style Selector="Border.chat c|StatusMark[Mark=None]">
+              <Setter Property="MaxWidth" Value="0" />
+              <Setter Property="Margin" Value="0" />
+            </Style>
             <Style Selector="Border.agentlogo.shown">
               <Setter Property="MaxWidth" Value="15" />
               <Setter Property="Opacity" Value="1" />
@@ -444,13 +457,21 @@
 
             <!-- The Ctrl+number badge fades in over the row's mark while Ctrl is held. -->
             <Style Selector="Border.shortcut">
+              <Setter Property="MinWidth" Value="18" />
+              <Setter Property="MaxWidth" Value="22" />
               <Setter Property="Opacity" Value="0" />
               <Setter Property="IsHitTestVisible" Value="False" />
               <Setter Property="Transitions">
                 <Transitions>
+                  <DoubleTransition Property="MinWidth" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                  <DoubleTransition Property="MaxWidth" Duration="0:0:0.15" Easing="CubicEaseOut" />
                   <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="CubicEaseOut" />
                 </Transitions>
               </Setter>
+            </Style>
+            <Style Selector="Border.chat Border.shortcut:not(.on)">
+              <Setter Property="MinWidth" Value="0" />
+              <Setter Property="MaxWidth" Value="0" />
             </Style>
             <Style Selector="Border.shortcut.on">
               <Setter Property="Opacity" Value="1" />
@@ -615,9 +636,7 @@
                   </StackPanel>
                   <!-- Long titles fade before the provider logo. Chat aligns it at the right edge of the title column. -->
                   <c:TrailPanel Grid.Column="1" IsVisible="{Binding !IsRenaming}" VerticalAlignment="Center">
-                    <c:EdgeFade VerticalAlignment="Center">
-                      <TextBlock Classes="sessiontitle" Text="{Binding Title}" />
-                    </c:EdgeFade>
+                    <c:SessionTitle Classes="sessiontitle" Text="{Binding Title}" VerticalAlignment="Center" ClipToBounds="True" />
                     <Border Classes="agentlogo" Classes.shown="{Binding ShowLogoTop}" Background="Transparent"
                             ToolTip.Tip="{Binding BackendName}">
                       <c:AgentLogo Size="15" Backend="{Binding Backend}" FillOpacity="0.5" />
@@ -689,7 +708,7 @@
                           Classes.on="{Binding ShowShortcut}"
                           HorizontalAlignment="Right"
                           VerticalAlignment="Center"
-                          MinWidth="18" Height="18"
+                          Height="18"
                           Padding="4,0"
                           CornerRadius="4"
                           Background="{DynamicResource BgChipBrush}"

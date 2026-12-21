@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Nomad.App.Markdown;
 using Nomad.App.ViewModels;
 using Nomad.Core.Process;
@@ -68,6 +69,7 @@ public partial class App : Application
             }
 
             var window = new MainWindow(vm);
+            ApplyTextRendering(window, settings.ChatStyle);
             desktop.MainWindow = window;
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             desktop.Exit += (_, _) =>
@@ -127,7 +129,7 @@ public partial class App : Application
             return;
         }
 
-        var style = MarkdownStyle.From(settings.TextSize, settings.InterfaceFont, settings.CodeFont);
+        var style = MarkdownStyle.From(settings.TextSize, settings.InterfaceFont, settings.CodeFont, settings.ChatStyle);
         ApplyTypography(settings, style, Set);
         var themeChanged = ApplyWorkspace(app, settings, Set);
 
@@ -185,12 +187,23 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// TextOptions takes a concrete mode, so apply it at startup and when switching workspace styles.
+    /// </summary>
+    private static void ApplyTextRendering(Window window, bool chatStyle)
+    {
+        TextOptions.SetTextRenderingMode(window, chatStyle ? TextRenderingMode.SubpixelAntialias : TextRenderingMode.Unspecified);
+    }
+
+    /// <summary>
     /// Update the workspace geometry and palette, reporting whether rendered markdown needs new brushes.
     /// </summary>
     private static bool ApplyWorkspace(Application app, NomadSettings settings, Action<string, object> set)
     {
         // Theme: the palette's resources follow at once; rendered markdown (brushes picked in code) is rebuilt.
         set("ChatStyle", settings.ChatStyle);
+        if (app.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
+            ApplyTextRendering(window, settings.ChatStyle);
+
         set("ClassicStyle", !settings.ChatStyle);
         set("WorkspaceCorner", new CornerRadius(settings.ChatStyle ? 14 : 0, 0, 0, 0));
         set("WorkspaceEdge", settings.ChatStyle ? new Thickness(1, 1, 0, 0) : default);

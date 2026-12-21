@@ -113,8 +113,9 @@ public sealed class MarkdownTextBlock : SelectableTextBlock
             var codeSize = MarkdownStyle.Current.CodeSize;
             if (_background is null || _resolvedTheme != theme || _resolvedCodeSize != codeSize)
             {
-                _background = Brush("BgRaisedBrush", "#1F1F1F");
-                _border = new Pen(Brush("InlineCodeBorderBrush", "#393939"), 1);
+                var outline = Brush("InlineCodeBorderBrush", "#393939");
+                _background = MarkdownStyle.Current.ChatStyle ? outline : Brush("BgRaisedBrush", "#1F1F1F");
+                _border = new Pen(outline, 1);
                 _pillHeight = Math.Round(codeSize + 6);
                 _resolvedTheme = theme;
                 _resolvedCodeSize = codeSize;

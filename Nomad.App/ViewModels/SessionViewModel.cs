@@ -207,7 +207,10 @@ public sealed partial class SessionViewModel : ObservableObject
         foreach (var id in ShortcutModels)
         {
             var option = options.FirstOrDefault(o => string.Equals(o.Id, id, StringComparison.OrdinalIgnoreCase));
-            chips.Add(option ?? new MenuOption(id, Catalog.ModelName(id), OpenCodeCatalog.Find(id)?.ProviderName, chips.Count + 1));
+            chips.Add(option ?? new MenuOption(id, Catalog.ModelName(id), OpenCodeCatalog.Find(id)?.ProviderName, chips.Count + 1)
+            {
+                IsFavorite = Favorites.Contains(id, StringComparer.OrdinalIgnoreCase),
+            });
         }
 
         var current = options.FirstOrDefault(o => o.IsSelected);

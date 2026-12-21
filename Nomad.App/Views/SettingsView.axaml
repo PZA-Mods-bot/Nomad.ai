@@ -814,7 +814,7 @@
               <Grid Classes="row" ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">
                   <TextBlock Text="Compact model picker" Classes="rowlabel" />
-                  <TextBlock Text="Show only the current model below the prompt. Turn off to show the first four favorites or the agent’s default models."
+                  <TextBlock Text="Show only the current model below the prompt. Turn off to show up to four favorites alongside it."
                              Classes="rowhint" />
                 </StackPanel>
                 <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Padding="6" VerticalAlignment="Center" Command="{Binding ToggleCompactModelPickerCommand}">

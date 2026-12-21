@@ -688,29 +688,33 @@
       <Setter Property="FillBrush" Value="{DynamicResource AccentBrush}" />
       <Setter Property="KnobBrush" Value="{DynamicResource AccentKnobBrush}" />
     </Style>
+    <!-- In Chat the rightmost menu button carries the current model. Only explicit favorites get extra chips. -->
+    <Style Selector="c|SessionLayout.chat Button.modelchip:not(.favorite), c|SessionLayout.chat Button.modelchip.selected">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Button#ModelChip">
+      <Setter Property="MaxWidth" Value="156" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Grid.tiny Button#ModelChip">
+      <Setter Property="MaxWidth" Value="115" />
+    </Style>
     <Style Selector="c|SessionLayout.chat c|FillSlider#EffortSlider">
-      <Setter Property="Width" Value="144" />
-      <Setter Property="Thickness" Value="18" />
+      <Setter Property="Width" Value="112" />
+      <Setter Property="Thickness" Value="14" />
       <Setter Property="RoundStops" Value="True" />
       <Setter Property="TickBrush" Value="#55FFFFFF" />
       <Setter Property="TrackBrush" Value="#404040" />
       <Setter Property="FillBrush" Value="{DynamicResource ChatEffortBrush}" />
       <Setter Property="KnobBrush" Value="White" />
     </Style>
-    <Style Selector="c|SessionLayout.chat StackPanel.modelstrip.compact c|FillSlider#EffortSlider">
-      <Setter Property="Width" Value="120" />
-    </Style>
     <Style Selector="c|SessionLayout.chat Grid.tiny c|FillSlider#EffortSlider">
-      <Setter Property="Width" Value="108" />
+      <Setter Property="Width" Value="88" />
     </Style>
     <Style Selector="c|SessionLayout.chat StackPanel.modelstrip:not(.compact) ItemsControl[ItemCount=4] Button.modelchip">
       <Setter Property="MaxWidth" Value="116" />
     </Style>
     <Style Selector="c|SessionLayout.chat StackPanel.modelstrip:not(.compact) ItemsControl[ItemCount=5] Button.modelchip">
       <Setter Property="MaxWidth" Value="92" />
-    </Style>
-    <Style Selector="c|SessionLayout.chat Grid.tiny Button.modelchip.selected">
-      <Setter Property="MaxWidth" Value="84" />
     </Style>
     <Style Selector="TextBlock.effortlabel">
       <Setter Property="Width" Value="72" />
@@ -722,7 +726,7 @@
       <Setter Property="FontWeight" Value="Normal" />
     </Style>
     <Style Selector="StackPanel.chatpicker Button.modelrow">
-      <Setter Property="MinHeight" Value="27" />
+      <Setter Property="MinHeight" Value="24" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Padding" Value="8,2" />
     </Style>
@@ -733,7 +737,7 @@
       <Setter Property="FontSize" Value="{DynamicResource UiFontSizeTiny}" />
     </Style>
     <Style Selector="StackPanel.chatpicker Button#ModeRow">
-      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="MinHeight" Value="24" />
     </Style>
     <Style Selector="c|SessionLayout.chat.small TextBlock#FolderLabel">
       <Setter Property="MaxWidth" Value="70" />
@@ -2679,6 +2683,7 @@
             <DataTemplate x:DataType="vm:MenuOption">
               <Button Theme="{StaticResource ChipButton}"
                       Classes="modelchip"
+                      Classes.favorite="{Binding IsFavorite}"
                       Classes.selected="{Binding IsSelected}"
                       Click="OnModelChipClick"
                       ToolTip.Tip="{Binding ShortcutText, StringFormat='Ctrl+Shift+{0}'}"
@@ -2700,13 +2705,17 @@
           <TextBlock Text="{Binding EffortLabel}" Classes="status muted effortlabel" VerticalAlignment="Center" />
         </StackPanel>
 
-        <Button Name="ModelChip" Theme="{StaticResource ChipButton}" ToolTip.Tip="All models and fast mode">
-          <c:Icon Size="12" Data="{StaticResource IconChevronDown}" />
+        <Button Name="ModelChip" Theme="{StaticResource ChipButton}" Classes.selected="{DynamicResource ChatStyle}" ToolTip.Tip="Models and permissions">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="status" Text="{Binding ModelName}" TextTrimming="CharacterEllipsis" Margin="0,0,5,0"
+                       VerticalAlignment="Center" IsVisible="{DynamicResource ChatStyle}" />
+            <c:Icon Grid.Column="1" Size="12" Data="{StaticResource IconChevronDown}" />
+          </Grid>
           <Button.Flyout>
             <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="menu">
               <StackPanel Width="{Binding ModelMenuWidth}" Classes.chatpicker="{DynamicResource ChatStyle}">
                 <TextBlock Text="Model · this session" Classes="menuheader" IsVisible="{DynamicResource ClassicStyle}" />
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,5,8,6" IsVisible="{DynamicResource ChatStyle}">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,2,8,4" IsVisible="{DynamicResource ChatStyle}">
                   <c:AgentLogo Size="16" Backend="{Binding Backend}" />
                   <TextBlock Text="{Binding BackendName}" FontWeight="SemiBold" />
                   <TextBlock Text="Models" Classes="muted" />
@@ -2748,11 +2757,11 @@
                                     VerticalAlignment="Center" />
                       <TextBlock Text="{Binding EffortLabel}" Classes="status muted" VerticalAlignment="Center" />
                     </StackPanel>
-                </StackPanel>
+                  </StackPanel>
                 </StackPanel>
                 <StackPanel IsVisible="{Binding IsClaudeCode}">
                   <Border Classes="rule" />
-                  <TextBlock Text="Fast mode" Classes="menuheader" />
+                  <TextBlock Text="Fast mode" Classes="menuheader" IsVisible="{DynamicResource ClassicStyle}" />
                   <Button Theme="{StaticResource MenuItemButton}" Command="{Binding ToggleFastModeCommand}">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Text="Enable fast mode" />
@@ -2765,7 +2774,7 @@
                 <!-- Workflows: offered only when the account may run them (the CLI says so once a process runs). -->
                 <StackPanel IsVisible="{Binding UltracodeAvailable}">
                   <Border Classes="rule" />
-                  <TextBlock Text="Workflows" Classes="menuheader" />
+                  <TextBlock Text="Workflows" Classes="menuheader" IsVisible="{DynamicResource ClassicStyle}" />
                   <Button Theme="{StaticResource MenuItemButton}" Command="{Binding ToggleUltracodeCommand}"
                           ToolTip.Tip="Claude may start multi-agent workflows without being asked to in the prompt">
                     <Grid ColumnDefinitions="*,Auto">

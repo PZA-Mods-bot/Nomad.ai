@@ -2013,7 +2013,7 @@ public partial class SessionView : UserControl
     {
         if (sender is Control { DataContext: UserMessageItem message } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            await clipboard.SetTextAsync(message.Text);
+            await clipboard.SetTextAsync(message.DisplayText);
         }
     }
 

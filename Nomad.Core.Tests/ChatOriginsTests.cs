@@ -30,6 +30,18 @@ public sealed class ChatOriginsTests
         Assert.Equal("All six points work for me.\n\nQuick heads-up.", origin.Body);
     }
 
+    /// <summary>
+    /// Repeated sender attributes leave the message readable.
+    /// </summary>
+    [Fact]
+    public void HandlesDuplicateAttributesWithoutThrowing()
+    {
+        var origin = ChatOrigins.Parse("<cross-session-message from-name=\"First\" From-Name=\"Second\">hi</cross-session-message>");
+        Assert.NotNull(origin);
+        Assert.Equal("First", origin.Name);
+        Assert.Equal("hi", origin.Body);
+    }
+
     [Theory]
     [InlineData("Fix the tests please")]
     [InlineData("What does <cross-session-message> mean?")]

@@ -64,6 +64,12 @@ public sealed class CodePillTextBlock : TextBlock
             }
 
             var layout = TextLayout;
+            if (layout is null)
+            {
+                base.RenderTextLayout(context, origin);
+                return;
+            }
+
             if (!ReferenceEquals(layout, _cachedLayout) || _cachedPills is null)
             {
                 _cachedPills ??= [];

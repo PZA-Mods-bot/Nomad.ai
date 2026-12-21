@@ -81,7 +81,7 @@ public sealed class MarkdownBlock : ContentControl
             _resourcesResolved = false;
         }
 
-        if (_shown is null && !string.IsNullOrEmpty(Markdown))
+        if (_shown is null ? !string.IsNullOrEmpty(Markdown) : _shown != (Markdown ?? ""))
         {
             RenderNow();
         }
@@ -300,7 +300,31 @@ public sealed class MarkdownBlock : ContentControl
         _ => null,
     };
 
-    private static string CodeText(LeafBlock block) => string.Join("\n", block.Lines.Lines.Take(block.Lines.Count).Select(l => l.ToString()));
+    /// <summary>
+    /// Extract the available lines even when a code fence ends at the clipping boundary.
+    /// </summary>
+    private static string CodeText(LeafBlock block)
+    {
+        var lines = block.Lines;
+        if (lines.Count == 0 || lines.Lines is null)
+        {
+            return "";
+        }
+
+        var count = Math.Min(lines.Count, lines.Lines.Length);
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < count; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append('\n');
+            }
+
+            sb.Append(lines.Lines[i].Slice.ToString());
+        }
+
+        return sb.ToString();
+    }
 
     private Control Heading(HeadingBlock heading, bool first, bool quoted)
     {
@@ -572,7 +596,7 @@ public sealed class MarkdownBlock : ContentControl
                     (plainBatch ??= new System.Text.StringBuilder()).Append(literal.Content.AsSpan());
                     break;
 
-                case CodeInline code when code.Content.Length > 0:
+                case CodeInline code when code.Content is { Length: > 0 }:
                     FlushPlain(target, style, plainBatch, ref offset);
                     // As the desktop's: a pill on the raised ground, a thin space either side of it.
                     target.Add(new Run(CodePillTextBlock.PillGap));
@@ -639,7 +663,7 @@ public sealed class MarkdownBlock : ContentControl
 
                     break;
 
-                case AutolinkInline auto:
+                case AutolinkInline auto when auto.Url is { Length: > 0 }:
                     FlushPlain(target, style, plainBatch, ref offset);
                     var autoRun = Styled(new Run(auto.Url) { Foreground = _linkBrush, TextDecorations = TextDecorations.Underline }, style);
                     RegisterLink(autoRun, auto.IsEmail && !auto.Url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ? "mailto:" + auto.Url : auto.Url);
@@ -716,7 +740,7 @@ public sealed class MarkdownBlock : ContentControl
             var url = inline switch
             {
                 LinkInline { IsImage: false } link => link.Url,
-                AutolinkInline auto => auto.IsEmail && !auto.Url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ? "mailto:" + auto.Url : auto.Url,
+                AutolinkInline { Url: { Length: > 0 } } auto => auto.IsEmail && !auto.Url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ? "mailto:" + auto.Url : auto.Url,
                 _ => null,
             };
             if (url is not null && Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "mailto" && !found.Contains(url))
@@ -731,7 +755,12 @@ public sealed class MarkdownBlock : ContentControl
     /// <summary>The link under a point of a text block: the character there, found among its runs in order.</summary>
     private string? UrlAt(TextBlock block, InlineCollection inlines, Point point)
     {
-        var hit = block.TextLayout.HitTestPoint(point - new Point(block.Padding.Left, block.Padding.Top));
+        if (block.TextLayout is not { } layout)
+        {
+            return null;
+        }
+
+        var hit = layout.HitTestPoint(point - new Point(block.Padding.Left, block.Padding.Top));
         if (!hit.IsInside)
         {
             return null;

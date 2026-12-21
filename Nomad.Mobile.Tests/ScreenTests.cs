@@ -8,6 +8,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Nomad.Hub.Contracts;
 using Nomad.Mobile.Hub;
+using Nomad.Mobile.Markdown;
 using Nomad.Mobile.ViewModels;
 using Nomad.Mobile.Views;
 
@@ -475,6 +476,64 @@ public sealed class ScreenTests
         Find<TextBlock>(window, t => t.Text == "Chat settings");
         Find<TextBlock>(window, t => t.Text == "Plan");
         Save(window, "8-chat-settings", theme);
+    }
+
+    /// <summary>
+    /// Empty and truncated fences must render without a layout exception.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Empty_and_clipped_fenced_code_blocks_render_without_throwing()
+    {
+        var (main, hub) = await SignedInAsync();
+        // Clip a long assistant message right inside an opening fenced code block (zero body lines after the fence).
+        var prefix = new string('a', EntryViewModel.ClipAt - 10) + "\n\n```mark";
+        var clippedFenceReply = prefix + "down\nSome code line\n```";
+        var emptyFenceReply = "Before\n\n```\n```\n\nAfter\n\n```csharp";
+        hub.Pages["d1"] = Samples.Page() with
+        {
+            Entries =
+            [
+                new ChatEntry(0, "assistant", emptyFenceReply),
+                new ChatEntry(1, "assistant", clippedFenceReply),
+            ],
+        };
+        main.OpenChatRow(main.Chats.Groups.SelectMany(g => g.Chats).Single(c => c.SessionId == "d1"));
+        var chat = (ChatViewModel)main.Page;
+        await chat.AttachAsync();
+
+        var window = Show(chat, main, ThemeVariant.Dark);
+        for (var i = 0; i < 4; i++)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.CaptureRenderedFrame();
+        }
+
+        Assert.True(chat.Entries[1].IsClipped);
+
+        // Expanding the clipped reply renders the full fenced code block cleanly too.
+        chat.Entries[1].ShowMoreCommand.Execute(null);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        window.CaptureRenderedFrame();
+        Find<TextBlock>(window, t => t.Text?.Contains("Some code line", StringComparison.Ordinal) == true);
+
+        // Streaming into an empty opening fence and then adding body lines also succeeds (wait past StreamThrottle so each stage actually renders).
+        var md = new MarkdownBlock();
+        var host = new Window { Width = 380, Height = 300, Content = md };
+        host.Show();
+        md.Markdown = "```";
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        await Task.Delay(80);
+        md.Markdown = "```csharp";
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Find<TextBlock>(host, t => t.Text == "csharp");
+        await Task.Delay(80);
+        md.Markdown = "```csharp\nvar x = 1;\n```";
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        host.CaptureRenderedFrame();
+        Find<TextBlock>(host, t => t.Text == "var x = 1;");
+
+        host.Close();
+        window.Close();
     }
 }
 

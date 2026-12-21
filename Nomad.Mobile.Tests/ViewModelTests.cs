@@ -34,6 +34,9 @@ public sealed class ViewModelTests
         return chat;
     }
 
+    /// <summary>
+    /// Initial chat order prioritizes waiting and working sessions.
+    /// </summary>
     [Fact]
     public async Task Chats_wait_first_then_working_then_newest()
     {
@@ -51,6 +54,9 @@ public sealed class ViewModelTests
         Assert.Equal("Nomad.ai", main.Chats.Groups[0].Chats[1].Folder); // A Windows path, read on a phone.
     }
 
+    /// <summary>
+    /// Idle sessions remain available below open sessions.
+    /// </summary>
     [Fact]
     public async Task The_PCs_idle_list_shows_under_its_open_chats_and_opens_there_when_tapped()
     {
@@ -91,6 +97,9 @@ public sealed class ViewModelTests
         Assert.Equal(["d6"], desk.Idle.Select(c => c.SessionId));
     }
 
+    /// <summary>
+    /// Live updates keep existing rows under the same touch targets.
+    /// </summary>
     [Fact]
     public async Task Chats_keep_their_place_as_they_work_and_new_ones_go_last()
     {
@@ -1201,5 +1210,21 @@ public sealed class ViewModelTests
         entry.Update(new ChatEntry(0, "user", "See attached", From: "Pixel 8", AttachedFiles: ["report.pdf", "README"]));
         Assert.True(entry.HasText);
         Assert.Equal(2, entry.AttachedFiles.Count);
+    }
+
+    /// <summary>
+    /// Clipping preserves complete Unicode scalar values.
+    /// </summary>
+    [Fact]
+    public void Clipping_a_long_entry_never_splits_a_surrogate_pair()
+    {
+        var text = new string('x', EntryViewModel.ClipAt - 1) + "🔥 trailing text";
+        var entry = new EntryViewModel(new ChatEntry(0, "assistant", text));
+        Assert.True(entry.IsClipped);
+        var shown = entry.ShownText;
+        Assert.EndsWith("…", shown);
+        var body = shown[..^1];
+        Assert.False(char.IsHighSurrogate(body[^1]));
+        Assert.Equal(EntryViewModel.ClipAt - 1, body.Length);
     }
 }

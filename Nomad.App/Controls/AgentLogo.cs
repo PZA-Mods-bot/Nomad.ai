@@ -14,6 +14,12 @@ public sealed class AgentLogo : Control
     public static readonly StyledProperty<string?> BackendProperty =
         AvaloniaProperty.Register<AgentLogo, string?>(nameof(Backend));
 
+    /// <summary>
+    /// Optional monochrome ink for provider marks in the session list.
+    /// </summary>
+    public static readonly StyledProperty<IBrush?> TintProperty =
+        AvaloniaProperty.Register<AgentLogo, IBrush?>(nameof(Tint));
+
     public static readonly StyledProperty<double> SizeProperty =
         AvaloniaProperty.Register<AgentLogo, double>(nameof(Size), 12);
 
@@ -27,7 +33,7 @@ public sealed class AgentLogo : Control
 
     static AgentLogo()
     {
-        AffectsRender<AgentLogo>(BackendProperty, FillOpacityProperty);
+        AffectsRender<AgentLogo>(BackendProperty, FillOpacityProperty, TintProperty);
         AffectsMeasure<AgentLogo>(SizeProperty);
         VerticalAlignmentProperty.OverrideDefaultValue<AgentLogo>(Avalonia.Layout.VerticalAlignment.Center);
         HorizontalAlignmentProperty.OverrideDefaultValue<AgentLogo>(Avalonia.Layout.HorizontalAlignment.Center);
@@ -44,6 +50,15 @@ public sealed class AgentLogo : Control
     {
         get => GetValue(BackendProperty);
         set => SetValue(BackendProperty, value);
+    }
+
+    /// <summary>
+    /// A single brush in place of the provider's colors and opacity.
+    /// </summary>
+    public IBrush? Tint
+    {
+        get => GetValue(TintProperty);
+        set => SetValue(TintProperty, value);
     }
 
     /// <summary>Rendered size in pixels.</summary>
@@ -88,9 +103,10 @@ public sealed class AgentLogo : Control
         var offset = new Point((Bounds.Width - Size) / 2, (Bounds.Height - Size) / 2);
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offset.X, offset.Y)))
         {
+            var tint = Tint;
             foreach (var (geometry, brush) in parts)
             {
-                context.DrawGeometry(brush, null, geometry);
+                context.DrawGeometry(tint ?? brush, null, geometry);
             }
         }
     }

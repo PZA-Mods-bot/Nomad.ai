@@ -269,6 +269,12 @@
               <Setter Property="IsHitTestVisible" Value="True" />
             </Style>
             <!-- A row's GitHub icons fold in and fade as they become known. -->
+            <Style Selector="StackPanel.ghlinks">
+              <Setter Property="Margin" Value="4,0,0,0" />
+            </Style>
+            <Style Selector="Border.chat StackPanel.ghlinks">
+              <Setter Property="Margin" Value="0" />
+            </Style>
             <Style Selector="StackPanel.ghlinks > Border">
               <Setter Property="MaxWidth" Value="0" />
               <Setter Property="Opacity" Value="0" />
@@ -314,6 +320,18 @@
                   <ThicknessTransition Property="Margin" Duration="0:0:0.2" Easing="CubicEaseOut" />
                 </Transitions>
               </Setter>
+            </Style>
+            <Style Selector="Border.chat Border.agentlogo">
+              <Setter Property="HorizontalAlignment" Value="Right" />
+            </Style>
+            <Style Selector="Border.chat Border.agentlogo c|AgentLogo">
+              <Setter Property="Tint" Value="#BDBDBD" />
+            </Style>
+            <Style Selector="c|StatusMark, c|Ring.switchingmark">
+              <Setter Property="Margin" Value="9,0,0,0" />
+            </Style>
+            <Style Selector="Border.chat c|StatusMark, Border.chat c|Ring.switchingmark">
+              <Setter Property="Margin" Value="4,0,0,0" />
             </Style>
             <Style Selector="Border.agentlogo.shown">
               <Setter Property="MaxWidth" Value="15" />
@@ -592,9 +610,7 @@
                             IsVisible="{Binding IsElsewhere}"
                             ToolTip.Tip="Running in another Nomad window or a terminal" />
                   </StackPanel>
-                  <!-- A title too long for the row fades out before the logo rather than ending in "…". The agent's logo
-                       (not for the main agent's sessions) sits right after the title, muted; the Rename box takes the
-                       title's place while renaming. -->
+                  <!-- Long titles fade before the provider logo. Chat aligns it at the right edge of the title column. -->
                   <c:TrailPanel Grid.Column="1" IsVisible="{Binding !IsRenaming}" VerticalAlignment="Center">
                     <c:EdgeFade VerticalAlignment="Center">
                       <TextBlock Classes="sessiontitle" Text="{Binding Title}" />
@@ -614,8 +630,7 @@
                            Text="{Binding RenameText}"
                            MaxLength="200"
                            LostFocus="OnRenameLostFocus" />
-                  <!-- The Alive list's "Show project": the session's project under its title, with the agent's logo
-                       right after it when that line shows. -->
+                  <!-- When the project line is visible, the provider logo moves down with it. -->
                   <c:TrailPanel Grid.Row="1" Grid.Column="1">
                     <c:EdgeFade Classes="project" Margin="0,-5,0,0">
                       <TextBlock Text="{Binding ProjectLine}"
@@ -630,7 +645,7 @@
                   </c:TrailPanel>
                   <!-- GitHub: the branch's pull request and the issue the session works on, in their state's colour;
                        a click opens them in the browser. -->
-                  <StackPanel Grid.Column="3" Classes="ghlinks" Orientation="Horizontal" Margin="4,0,0,0" VerticalAlignment="Center">
+                  <StackPanel Grid.Column="3" Classes="ghlinks" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="Transparent" Classes.shown="{Binding HasIssue}" Cursor="Hand"
                             PointerPressed="OnIssueIconPressed" ToolTip.Tip="{Binding IssueToolTip}">
                       <Panel>
@@ -650,17 +665,15 @@
                     </Border>
                   </StackPanel>
                   <!-- Working (spinner), asking something (yellow), done and not seen yet (blue). -->
-                  <c:Ring Grid.Column="4"
+                  <c:Ring Grid.Column="4" Classes="switchingmark"
                           Width="11" Height="11"
                           StrokeWidth="1.5"
-                          Margin="9,0,0,0"
                           VerticalAlignment="Center"
                           IsSpinning="{Binding IsSwitching}"
                           IsVisible="{Binding IsSwitching}"
                           TrackBrush="{DynamicResource RingTrackBrush}"
                           SpinBrush="{DynamicResource TextMutedBrush}" />
                   <c:StatusMark Grid.Column="4"
-                                Margin="9,0,0,0"
                                 VerticalAlignment="Center"
                                 IsVisible="{Binding !IsSwitching}"
                                 Mark="{Binding Mark}"

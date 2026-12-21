@@ -4,7 +4,7 @@ using Avalonia.Controls;
 namespace Nomad.App.Controls;
 
 /// <summary>
-/// Two children on one line: the second (a logo) sits right after the first's text rather than at the panel's far edge.
+/// Two children on one line. The second follows the text by default and can align with the panel's right edge.
 /// The first takes the width the second leaves, so a text too long for the line fades out (<see cref="EdgeFade"/>)
 /// before the second child.
 /// </summary>
@@ -47,7 +47,10 @@ public sealed class TrailPanel : Panel
         head.Arrange(new Rect(0, 0, headWidth, finalSize.Height));
         if (Children.Count > 1)
         {
-            Children[1].Arrange(new Rect(headWidth, 0, tailWidth, finalSize.Height));
+            var tail = Children[1];
+            var right = tail.HorizontalAlignment == Avalonia.Layout.HorizontalAlignment.Right;
+            var x = right ? Math.Max(0, finalSize.Width - tailWidth) : headWidth;
+            tail.Arrange(new Rect(x, 0, tailWidth, finalSize.Height));
         }
 
         return finalSize;

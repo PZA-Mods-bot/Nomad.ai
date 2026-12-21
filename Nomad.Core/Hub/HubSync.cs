@@ -324,7 +324,7 @@ public sealed partial class HubSync : IAsyncDisposable
                     LeaseLost?.Invoke(key);
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !_stop.IsCancellationRequested)
             {
                 // Offline: try again next time.
             }
@@ -400,7 +400,7 @@ public sealed partial class HubSync : IAsyncDisposable
         {
             _me = (await _client.InfoAsync(ct).ConfigureAwait(false)).DeviceId;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             Status?.Invoke("Hub unreachable: " + ex.Message);
         }
@@ -500,12 +500,12 @@ public sealed partial class HubSync : IAsyncDisposable
             _lastSyncedUtc = DateTime.UtcNow;
             ReportProgress(false, "Up to date");
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             ReportProgress(false, "Sync cancelled");
             throw;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             ReportProgress(false, "Sync failed", error: ex.Message);
             throw;
@@ -522,6 +522,7 @@ public sealed partial class HubSync : IAsyncDisposable
             if (_me == Guid.Empty)
             {
                 _me = (await _client.InfoAsync(ct).ConfigureAwait(false)).DeviceId;
+                Board.Refresh();
             }
 
             if (_pullWanted)

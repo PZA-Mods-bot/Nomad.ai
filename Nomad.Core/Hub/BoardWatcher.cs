@@ -59,6 +59,11 @@ public sealed class BoardWatcher : IDisposable
     }
 
     /// <summary>
+    /// Re-evaluates the watched board (for example once this PC's own device id becomes known).
+    /// </summary>
+    public void Refresh() => Raise();
+
+    /// <summary>
     /// Connected: the board as it is now, and its changes from here on. Offline: nothing is known.
     /// </summary>
     private async void OnConnectionChanged(bool up)

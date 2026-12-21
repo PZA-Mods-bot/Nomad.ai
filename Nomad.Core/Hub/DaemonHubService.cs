@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using Nomad.Core.Agents;
 using Nomad.Core.Codex;
 using Nomad.Core.OpenCode;
@@ -97,7 +98,15 @@ public sealed class DaemonHubService : IAsyncDisposable
     /// <summary>
     /// Wakes the hub sync so it runs a pass now instead of waiting for its next one.
     /// </summary>
-    public void WakeSync() => _sync?.Wake();
+    public void WakeSync()
+    {
+        var sync = GetCurrentSync();
+        if (sync is null) return;
+
+        sync.Wake();
+        if (!sync.Client.IsConnected) _ = sync.Client.ReconnectNowAsync();
+        else EnsureHubInfoRequested(sync);
+    }
 
     /// <summary>
     /// Clears cached session titles and pins the new title until the backing store catches up.
@@ -161,6 +170,8 @@ public sealed class DaemonHubService : IAsyncDisposable
         {
             PushFlagDiffs(existingSync, loaded);
             _mobile?.InvalidateTitles();
+            if (!existingSync.Client.IsConnected) _ = existingSync.Client.ReconnectNowAsync();
+            else EnsureHubInfoRequested(existingSync);
             RaiseStateChanged(null);
             return;
         }
@@ -242,6 +253,7 @@ public sealed class DaemonHubService : IAsyncDisposable
         lock (_stateLock)
         {
             _sync = sync;
+            _syncStop = new CancellationTokenSource();
         }
 
         sync.Start();
@@ -296,7 +308,8 @@ public sealed class DaemonHubService : IAsyncDisposable
     /// </summary>
     private async Task StopLockedAsync()
     {
-        var sync = DetachSyncState();
+        var (sync, syncStop) = DetachSyncState();
+        syncStop?.Cancel();
         if (sync is not null) sync.Client.RelayInput -= OnRelayInput;
 
         await DisposeRelaysAsync().ConfigureAwait(false);
@@ -308,12 +321,14 @@ public sealed class DaemonHubService : IAsyncDisposable
     /// <summary>
     /// Forgets the active hub sync and resets the connection and progress state; returns the sync that was active.
     /// </summary>
-    private HubSync? DetachSyncState()
+    private (HubSync? Sync, CancellationTokenSource? Stop) DetachSyncState()
     {
         lock (_stateLock)
         {
             var sync = _sync;
+            var stop = _syncStop;
             _sync = null;
+            _syncStop = null;
             _isConnected = false;
             _isSyncing = false;
             _syncFraction = 0;
@@ -321,9 +336,10 @@ public sealed class DaemonHubService : IAsyncDisposable
             _syncPhaseText = "";
             _hubRelays = false;
             _hubAsked = false;
+            _askingHubInfo = false;
             _remoteHosts.Clear();
             _remoteChats.Clear();
-            return sync;
+            return (sync, stop);
         }
     }
 
@@ -391,6 +407,21 @@ public sealed class DaemonHubService : IAsyncDisposable
     /// Whether the hub has been asked for its info since the current hub sync started.
     /// </summary>
     private bool _hubAsked;
+
+    /// <summary>
+    /// Whether an info request loop is currently running for the active hub sync.
+    /// </summary>
+    private bool _askingHubInfo;
+
+    /// <summary>
+    /// Cancelled when the active hub sync is stopped or replaced.
+    /// </summary>
+    private CancellationTokenSource? _syncStop;
+
+    /// <summary>
+    /// Wakes a sleeping <see cref="AskHubInfoAsync"/> retry immediately on reconnect or explicit wake.
+    /// </summary>
+    private readonly SemaphoreSlim _hubInfoWake = new(0, int.MaxValue);
 
     /// <summary>
     /// The name of this PC as the hub knows it.
@@ -611,16 +642,43 @@ public sealed class DaemonHubService : IAsyncDisposable
     private void OnConnectionChanged(HubSync sync, bool up)
     {
         bool shouldAsk;
+        bool shouldWake;
+        CancellationToken ct;
         lock (_stateLock)
         {
             if (!IsCurrent(sync)) return;
 
             _isConnected = up;
-            shouldAsk = up && !_hubAsked;
+            shouldAsk = up && !_hubAsked && !_askingHubInfo;
+            shouldWake = up && !_hubAsked && _askingHubInfo;
+            if (shouldAsk) _askingHubInfo = true;
+            ct = _syncStop?.Token ?? CancellationToken.None;
         }
 
         RaiseStateChanged(null);
-        if (shouldAsk) _ = AskHubInfoAsync(sync);
+        if (shouldAsk) _ = AskHubInfoAsync(sync, ct);
+        else if (shouldWake) _hubInfoWake.Release();
+    }
+
+    /// <summary>
+    /// Starts fetching hub info if connected and not yet fetched, or wakes an in-flight retry immediately.
+    /// </summary>
+    private void EnsureHubInfoRequested(HubSync sync)
+    {
+        bool shouldAsk;
+        bool shouldWake;
+        CancellationToken ct;
+        lock (_stateLock)
+        {
+            var needInfo = IsCurrent(sync) && _isConnected && !_hubAsked;
+            shouldAsk = needInfo && !_askingHubInfo;
+            shouldWake = needInfo && _askingHubInfo;
+            if (shouldAsk) _askingHubInfo = true;
+            ct = _syncStop?.Token ?? CancellationToken.None;
+        }
+
+        if (shouldAsk) _ = AskHubInfoAsync(sync, ct);
+        else if (shouldWake) _hubInfoWake.Release();
     }
 
     /// <summary>
@@ -686,27 +744,89 @@ public sealed class DaemonHubService : IAsyncDisposable
     }
 
     /// <summary>
-    /// Asks the hub whether relaying is on and under what name this PC is known.
+    /// Asks the hub whether relaying is on and under what name this PC is known; retries while connected on transient failures.
     /// </summary>
-    private async Task AskHubInfoAsync(HubSync sync)
+    private async Task AskHubInfoAsync(HubSync sync, CancellationToken ct)
     {
+        var delay = TimeSpan.FromSeconds(2);
         try
         {
-            var info = await sync.Client.InfoAsync().ConfigureAwait(false);
+            while (!ct.IsCancellationRequested)
+            {
+                lock (_stateLock)
+                {
+                    if (!IsCurrent(sync) || _hubAsked || !_isConnected)
+                    {
+                        if (IsCurrent(sync)) _askingHubInfo = false;
+                        return;
+                    }
+                }
+
+                try
+                {
+                    await RefreshHubInfoAsync(sync, ct).ConfigureAwait(false);
+                    return;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex) when (IsHubRequestFailure(ex))
+                {
+                    if (ct.IsCancellationRequested || !IsCurrent(sync)) return;
+
+                    if (!await WaitForHubRetryAsync(delay, ct).ConfigureAwait(false)) return;
+
+                    delay = TimeSpan.FromSeconds(Math.Min(30, delay.TotalSeconds * 2));
+                }
+            }
+        }
+        finally
+        {
             lock (_stateLock)
             {
-                if (!IsCurrent(sync)) return;
-
-                _hubRelays = info.RelayEnabled;
-                _hubAsked = true;
-                if (!string.IsNullOrWhiteSpace(info.DeviceName)) _pcName = info.DeviceName;
+                if (IsCurrent(sync)) _askingHubInfo = false;
             }
-
-            _mobile?.InvalidateBoard();
-            RaiseStateChanged(null);
         }
-        catch (Exception ex) when (IsHubRequestFailure(ex))
+    }
+
+    /// <summary>
+    /// Apply a successful response only if it still belongs to the active sync.
+    /// </summary>
+    private async Task RefreshHubInfoAsync(HubSync sync, CancellationToken ct)
+    {
+        var info = await sync.Client.InfoAsync(ct).ConfigureAwait(false);
+        lock (_stateLock)
         {
+            if (!IsCurrent(sync)) return;
+
+            _hubRelays = info.RelayEnabled;
+            _hubAsked = true;
+            _askingHubInfo = false;
+            if (!string.IsNullOrWhiteSpace(info.DeviceName)) _pcName = info.DeviceName;
+        }
+
+        _mobile?.InvalidateBoard();
+        RaiseStateChanged(null);
+    }
+
+    /// <summary>
+    /// Discard stale wake signals and wait for a fresh one or the retry deadline.
+    /// </summary>
+    private async Task<bool> WaitForHubRetryAsync(TimeSpan delay, CancellationToken ct)
+    {
+        while (_hubInfoWake.Wait(0))
+        {
+        }
+
+        try
+        {
+            await _hubInfoWake.WaitAsync(delay, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
     }
 
@@ -714,7 +834,7 @@ public sealed class DaemonHubService : IAsyncDisposable
     /// Whether an exception is a failed or cancelled request to the hub.
     /// </summary>
     private static bool IsHubRequestFailure(Exception ex) =>
-        ex is HttpRequestException or TaskCanceledException or OperationCanceledException or InvalidOperationException;
+        ex is HttpRequestException or TaskCanceledException or OperationCanceledException or InvalidOperationException or JsonException or ObjectDisposedException;
 
     #endregion
 

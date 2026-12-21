@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Nomad.Hub.Data;
@@ -14,6 +16,11 @@ public sealed class DeviceAuthHandler(IOptionsMonitor<AuthenticationSchemeOption
     public const string SchemeName = "Device";
 
     private static readonly TimeSpan SeenGranularity = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Last attempted timestamp write for each database and authenticated device.
+    /// </summary>
+    private static readonly ConcurrentDictionary<(string Connection, Guid DeviceId), long> LastSeenAttemptTicks = new();
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -41,9 +48,17 @@ public sealed class DeviceAuthHandler(IOptionsMonitor<AuthenticationSchemeOption
         }
 
         var now = DateTime.UtcNow;
-        if (now - device.LastSeenUtc > SeenGranularity)
+        if (now - device.LastSeenUtc > SeenGranularity && TryClaimLastSeenWindow(device.Id, now))
         {
-            await db.Devices.Where(d => d.Id == device.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.LastSeenUtc, now), Context.RequestAborted);
+            try
+            {
+                await db.Devices.Where(d => d.Id == device.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.LastSeenUtc, now), Context.RequestAborted);
+            }
+            catch (SqliteException ex) when (ex.SqliteErrorCode is 5 or 6)
+            {
+                // Transient SQLite busy/locked (e.g. during nightly VACUUM INTO): LastSeenUtc is advisory and must not reject auth.
+                Logger.LogDebug(ex, "Skipped LastSeenUtc update for device {DeviceId} because SQLite is busy", device.Id);
+            }
         }
 
         List<Claim> claims = [new Claim(ClaimTypes.NameIdentifier, device.Id.ToString()), new Claim(ClaimTypes.Name, device.Name)];
@@ -54,6 +69,34 @@ public sealed class DeviceAuthHandler(IOptionsMonitor<AuthenticationSchemeOption
 
         var identity = new ClaimsIdentity(claims, SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
+    }
+
+    /// <summary>
+    /// Reserve one advisory timestamp update per device and database during the reporting interval.
+    /// </summary>
+    private bool TryClaimLastSeenWindow(Guid deviceId, DateTime now)
+    {
+        var key = (db.Database.GetConnectionString() ?? "", deviceId);
+        var nowTicks = now.Ticks;
+        while (true)
+        {
+            if (LastSeenAttemptTicks.TryGetValue(key, out var previous))
+            {
+                if (nowTicks - previous < SeenGranularity.Ticks)
+                {
+                    return false;
+                }
+
+                if (LastSeenAttemptTicks.TryUpdate(key, nowTicks, previous))
+                {
+                    return true;
+                }
+            }
+            else if (LastSeenAttemptTicks.TryAdd(key, nowTicks))
+            {
+                return true;
+            }
+        }
     }
 }
 

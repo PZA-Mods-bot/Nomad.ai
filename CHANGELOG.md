@@ -3,6 +3,16 @@
 Released with tags `v<version>` by `.github/workflows/release.yml`, which needs a non-empty `## v<version>` section here.
 Newest first: the newest heading is also the version of local builds (`Directory.Build.props`).
 
+## v5.0.0
+
+- Try the optional Chat layout in Settings → Appearance. It brings a wider prompt bar, a compact header with repository and branch details, and a single row of model and effort controls. Classic remains the default.
+- Star models for each harness to keep them in your preferred order. Chat also offers darker backgrounds, colorful sidebar icons, and separate colors for the accent and activity indicator.
+- Select multiple issues from one repository in Pull requests & issues and start a single session. Choose the harness and orchestrator, request an execution model and worker limit, and save instructions for one project or all projects. The harness handles delegation.
+- Desktop now renders Markdown in sent prompts, keeps the caret aligned around code fences, and collapses messages from other chats. Clicking outside the Chat prompt releases focus without clearing the draft.
+- The Windows tray menu now includes Check for Updates. Chat renames also work more reliably across desktop, the daemon, and agent backends.
+- Mobile restores grouped chats, agent logos, and background status. Markdown lists continue on Enter, and empty or clipped code blocks no longer crash the renderer.
+- Nomad Hub retries temporary startup failures and handles database locks during activity updates.
+
 ## v4.5.0
 
 - Desktop: Nomad now leaves its install folder as its working directory on startup, so apps opened from Nomad (like Photos or a browser) no longer lock the folder and block self-updates.

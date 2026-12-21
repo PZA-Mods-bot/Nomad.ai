@@ -81,8 +81,7 @@ public partial class SessionView : UserControl
             };
         }
 
-        // A click anywhere on the page puts the caret in the composer, unless it went to a control
-        // of its own or selected some text.
+        // Classic focuses the composer on a blank page click. Chat leaves focus where the user clicked.
         AddHandler(PointerReleasedEvent, OnPageClicked, RoutingStrategies.Bubble, handledEventsToo: true);
 
         // Below these widths the full row (folder, git, four model chips, effort, ring) would not fit: first the
@@ -226,12 +225,19 @@ public partial class SessionView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (e.RootVisual is InputElement root)
+        {
+            root.AddHandler(PointerPressedEvent, OnWindowPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        }
+
         Attach(Vm);
         FocusComposerSoon();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (e.RootVisual is InputElement root) root.RemoveHandler(PointerPressedEvent, OnWindowPressed);
+
         base.OnDetachedFromVisualTree(e);
         Attach(null);
     }
@@ -1036,13 +1042,15 @@ public partial class SessionView : UserControl
         HideMenus();
     }
 
-    /// <summary>A project card: work in its folder, and carry on typing.</summary>
+    /// <summary>
+    /// Pick the project without pulling focus back to the Chat prompt.
+    /// </summary>
     private void OnProjectClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: ProjectViewModel project })
         {
             Vm?.SetFolder(project.Path);
-            FocusComposerSoon();
+            if (Content is Controls.SessionLayout { ChatStyle: false }) FocusComposerSoon();
         }
     }
 
@@ -1325,8 +1333,29 @@ public partial class SessionView : UserControl
         }
     }
 
+    /// <summary>
+    /// Release the Chat composer on an outside press, including clicks on non-focusable controls in the sidebar.
+    /// Leave the event unhandled so the destination can take focus or start a selection.
+    /// </summary>
+    private void OnWindowPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (Content is not Controls.SessionLayout { ChatStyle: true } layout) return;
+        if (!ComposerBar.IsKeyboardFocusWithin && !CommandPopup.IsOpen) return;
+        if (e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
+        if (e.Source is not Visual source || source == ComposerBar || ComposerBar.IsVisualAncestorOf(source)) return;
+        if (source == CommandMenu || CommandMenu.IsVisualAncestorOf(source)) return;
+
+        if (CommandPopup.IsOpen) Vm?.DismissCommandMenu();
+        if (ComposerBar.IsKeyboardFocusWithin) layout.Focus(NavigationMethod.Pointer);
+    }
+
+    /// <summary>
+    /// Classic focuses the composer after a click on unused space.
+    /// </summary>
     private void OnPageClicked(object? sender, PointerReleasedEventArgs e)
     {
+        if (Content is Controls.SessionLayout { ChatStyle: true }) return;
+
         if (e.InitialPressMouseButton != MouseButton.Left || Composer.IsFocused || Controls.SelectionAssist.IsSelecting)
         {
             return;

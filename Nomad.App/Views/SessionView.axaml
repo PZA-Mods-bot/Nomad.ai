@@ -1550,7 +1550,8 @@
   </UserControl.DataTemplates>
 
   <!-- ================================================================ layout -->
-  <c:SessionLayout RowDefinitions="*,Auto,Auto,Auto" ChatStyle="{DynamicResource ChatStyle}" Classes.new="{Binding IsNew}">
+  <c:SessionLayout RowDefinitions="*,Auto,Auto,Auto" ChatStyle="{DynamicResource ChatStyle}" Classes.new="{Binding IsNew}"
+                   Focusable="{DynamicResource ChatStyle}" IsTabStop="False" FocusAdorner="{x:Null}">
 
     <!-- Transcript -->
     <Panel Grid.Row="0">

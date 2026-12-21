@@ -977,9 +977,18 @@ public partial class MainWindow : Window
 
     private double _lastTitleWindowWidth = double.NaN;
 
-    /// <summary>Keep the switch centered, moving only far enough to clear the title and Git status.</summary>
+    /// <summary>
+    /// Tracks whether Chat mode currently owns the local width cap on the session title button.
+    /// </summary>
+    private bool _chatTitleCapped;
+
+    /// <summary>
+    /// Keep the switch centered, moving only far enough to clear the title and Git status.
+    /// </summary>
     private void UpdateTitleArea()
     {
+        UpdateChatTitleCap();
+
         var room = TitleBar.Bounds.Width - TitleButtons.Bounds.Width - (ViewSwitch.IsVisible ? ViewSwitch.Bounds.Width : 0);
         TitleBar.Classes.Set("crowded", room < 650);
         var max = double.PositiveInfinity;
@@ -1006,9 +1015,32 @@ public partial class MainWindow : Window
             _viewSwitchLeft = null;
         }
 
-        if (TitleArea.MaxWidth != max)
+        if (TitleArea.MaxWidth != max) TitleArea.MaxWidth = max;
+    }
+
+    /// <summary>
+    /// Cap Chat-style header titles to half the header width and restore the fixed cap for the standard layout.
+    /// </summary>
+    private void UpdateChatTitleCap()
+    {
+        if (!TitleBar.Classes.Contains("chat"))
         {
-            TitleArea.MaxWidth = max;
+            if (_chatTitleCapped)
+            {
+                SessionTitleButton.ClearValue(MaxWidthProperty);
+                _chatTitleCapped = false;
+            }
+
+            return;
+        }
+
+        if (TitleBar.Bounds.Width <= 0) return;
+
+        var cap = Math.Floor(TitleBar.Bounds.Width / 2);
+        if (!_chatTitleCapped || SessionTitleButton.MaxWidth != cap)
+        {
+            SessionTitleButton.MaxWidth = cap;
+            _chatTitleCapped = true;
         }
     }
 

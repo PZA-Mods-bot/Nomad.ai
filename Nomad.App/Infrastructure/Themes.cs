@@ -235,7 +235,7 @@ public static class Themes
         Set(palette, "ChatWorktree", Color.Parse("#87BDF4"));
         Set(palette, "InlineCode", Color.Parse("#FAFAFA"));
         Set(palette, "InlineCodeBorder", Color.Parse("#303030"));
-        Set(palette, "Unread", accent);
+        Set(palette, "Unread", DefaultColor("Unread", ThemeVariant.Dark));
         Set(palette, "Check", accent);
         Set(palette, "ChatComposer", darker ? DefaultColor("BgInput", ThemeVariant.Dark) : Color.Parse("#353535"));
         if (darker) return;

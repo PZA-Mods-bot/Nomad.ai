@@ -320,7 +320,13 @@ public sealed partial class SessionViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TitleOrPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(HeaderTitle))]
     public partial string Title { get; set; } = "";
+
+    /// <summary>
+    /// Full custom title from the transcript, before shortening for the sidebar.
+    /// </summary>
+    private string? _storedTitle;
 
     /// <summary>
     /// The title supplied at launch, pending persistence once the first turn has written its session.
@@ -336,7 +342,9 @@ public sealed partial class SessionViewModel : ObservableObject
     /// The name given with Rename while this window ran the session: written again when its CLI exits, since the
     /// CLI re-appends the title it knew to the transcript then.
     /// </summary>
-    public string? RenamedTitle { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeaderTitle))]
+    public partial string? RenamedTitle { get; set; }
 
     /// <summary>
     /// Names this window renamed the session away from: a CLI that never took a rename writes its old name back, and
@@ -348,6 +356,7 @@ public sealed partial class SessionViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ComposerPlaceholder))]
     [NotifyPropertyChangedFor(nameof(TitleOrPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(HeaderTitle))]
     [NotifyPropertyChangedFor(nameof(HasTitle))]
     [NotifyPropertyChangedFor(nameof(ShowWorktreeToggle))]
     [NotifyPropertyChangedFor(nameof(GitChipText), nameof(TitleBranchName))]
@@ -785,6 +794,22 @@ public sealed partial class SessionViewModel : ObservableObject
     public bool HasTitle => !IsNew && !string.IsNullOrEmpty(Title);
 
     public string TitleOrPlaceholder => IsNew || string.IsNullOrEmpty(Title) ? "New session" : Title;
+
+    /// <summary>
+    /// Use the available header width without changing the saved title or sidebar preview.
+    /// </summary>
+    public string HeaderTitle
+    {
+        get
+        {
+            if (!HasTitle || !Title.EndsWith('…')) return TitleOrPlaceholder;
+
+            var custom = RenamedTitle ?? _storedTitle;
+            if (custom is not null && SessionTitles.Shorten(custom) == Title) return SessionTitles.Shorten(custom, 200);
+
+            return SessionTitles.ExpandPreview(Title, Items.OfType<UserMessageItem>().FirstOrDefault()?.Text);
+        }
+    }
 
     // ------------------------------------------------------------------ configuration
 
@@ -3819,6 +3844,7 @@ public sealed partial class SessionViewModel : ObservableObject
     {
         SessionId = history.SessionId;
         LoadAdditionalFolders(history.SessionId);
+        _storedTitle = summary.CustomTitle;
         Title = summary.Title;
         IsNew = false;
         // The summary's folder is where the chat was started. The history's is only the first one in what was read,
@@ -3838,6 +3864,7 @@ public sealed partial class SessionViewModel : ObservableObject
         _heldSuggestions.Clear();
         _historyCount = 0;
         AppendHistory(history, summary.LastActivityUtc);
+        OnPropertyChanged(nameof(HeaderTitle));
 
         // Its cards went with the old items: no dot for a card that isn't there.
         PendingPermission = Items.OfType<PermissionItem>().LastOrDefault(i => !i.IsAnswered);

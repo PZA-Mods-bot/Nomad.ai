@@ -8,6 +8,20 @@ public static class SessionTitles
     public const int MaxLength = 60;
 
     /// <summary>
+    /// Recover a longer header from the first prompt only when it matches the shortened preview.
+    /// </summary>
+    public static string ExpandPreview(string title, string? prompt)
+    {
+        if (string.IsNullOrWhiteSpace(prompt) || title.Length < 2 || !title.EndsWith('…')) return title;
+
+        var expanded = Shorten(prompt, 200);
+        var prefix = Shorten(title[..^1], 200);
+        if (prefix.Length == 0 || !expanded.StartsWith(prefix, StringComparison.Ordinal)) return title;
+
+        return expanded;
+    }
+
+    /// <summary>
     /// The user-visible text of a user record, or null when the record is not a typed prompt
     /// (sidechain, meta, compaction summary, tool results, desktop-app markup such as
     /// <c>&lt;command-name&gt;</c> or <c>&lt;ide_opened_file&gt;</c>).

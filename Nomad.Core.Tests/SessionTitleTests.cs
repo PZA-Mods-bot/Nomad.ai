@@ -4,6 +4,16 @@ namespace Nomad.Core.Tests;
 
 public class SessionTitleTests
 {
+    [Theory]
+    [InlineData("Make the header…", "Make the header\nuse more room", "Make the header use more room")]
+    [InlineData("Custom name…", "Make the header use more room", "Custom name…")]
+    [InlineData("Make the header", "Make the header wider", "Make the header")]
+    [InlineData("Make the header…", null, "Make the header…")]
+    public void HeaderExpandsOnlyMatchingPreviews(string title, string? prompt, string expected)
+    {
+        Assert.Equal(expected, SessionTitles.ExpandPreview(title, prompt));
+    }
+
     private static string FixturePath(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
 
     [Fact]

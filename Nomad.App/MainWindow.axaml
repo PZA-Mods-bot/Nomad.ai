@@ -61,8 +61,33 @@
     <Style Selector="Border.resizegrip:pointerover > Border, Border.resizegrip.dragging > Border">
       <Setter Property="Opacity" Value="1" />
     </Style>
+
+    <Style Selector="Button.hubsync">
+      <Setter Property="ToolTip.Tip" Value="{Binding Hub.SyncToolTip}" />
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.hubsync.syncing, Button.hubsync.session">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="IsHitTestVisible" Value="True" />
+    </Style>
+    <Style Selector="Button.hubsync.session:not(.syncing)">
+      <Setter Property="ToolTip.Tip" Value="{Binding Current.HubSyncToolTip}" />
+    </Style>
     <Style Selector="Grid#TitleBar.chat TextBlock#SessionTitleText">
+      <Setter Property="Text" Value="{Binding Current.HeaderTitle}" />
       <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+    </Style>
+    <Style Selector="Grid#TitleBar:not(.chat) TextBlock#SessionTitleText">
+      <Setter Property="Text" Value="{Binding Current.TitleOrPlaceholder}" />
+    </Style>
+    <Style Selector="Grid#TitleBar:not(.chat) Button#SessionTitleButton">
+      <Setter Property="MaxWidth" Value="560" />
     </Style>
     <Style Selector="Grid#TitleBar StackPanel.titlegit">
       <Setter Property="IsVisible" Value="{Binding Current.ShowTitleGit}" />
@@ -273,20 +298,6 @@
             </Style>
             <Style Selector="Button.sessionrow.idle:not(.selected):pointerover">
               <Setter Property="Foreground" Value="{DynamicResource TextChromeBrush}" />
-            </Style>
-            <!-- The sidebar's Hub sync spinner fades in while syncing, same size as the top icon buttons. -->
-            <Style Selector="Button.hubsync">
-              <Setter Property="Opacity" Value="0" />
-              <Setter Property="IsHitTestVisible" Value="False" />
-              <Setter Property="Transitions">
-                <Transitions>
-                  <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
-                </Transitions>
-              </Setter>
-            </Style>
-            <Style Selector="Button.hubsync.syncing">
-              <Setter Property="Opacity" Value="1" />
-              <Setter Property="IsHitTestVisible" Value="True" />
             </Style>
             <!-- The search box's clear button fades in while there is a search. -->
             <Style Selector="Button#ClearSearchButton">
@@ -877,17 +888,6 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0">
               <Button Theme="{StaticResource IconButton}"
-                      Classes="hubsync"
-                      Classes.syncing="{Binding Hub.IsSyncing}"
-                      Command="{Binding OpenHubSettingsCommand}"
-                      ToolTip.Tip="{Binding Hub.SyncToolTip}"
-                      ToolTip.ShowDelay="200">
-                <c:Ring Width="14" Height="14" StrokeWidth="1.6"
-                        IsSpinning="{Binding Hub.IsSyncing}"
-                        TrackBrush="{DynamicResource RingTrackBrush}"
-                        SpinBrush="{DynamicResource AccentBrush}" />
-              </Button>
-              <Button Theme="{StaticResource IconButton}"
                       Command="{Binding OpenSettingsCommand}"
                       Foreground="{DynamicResource TextPrimaryBrush}"
                       ToolTip.Tip="Settings (Ctrl+,)">
@@ -1242,21 +1242,20 @@
             <Grid Grid.Column="1"
                   Name="TitleContent"
                   IsVisible="{Binding ShowSessionChrome}"
-                  ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto"
+                  ColumnDefinitions="*,Auto,Auto,Auto,Auto"
                   ColumnSpacing="2"
                   Margin="17,0,12,0"
                   VerticalAlignment="Center">
               <Button Name="SessionTitleButton"
                       Theme="{StaticResource FlatButton}"
                       Padding="6,3"
-                      MaxWidth="560"
                       HorizontalAlignment="Left"
                       IsVisible="{Binding Current.HasTitle}"
                       Click="OnTitleClick"
                       ToolTip.Tip="Rename (F2)"
                       ToolTip.ShowDelay="700">
                 <Panel>
-                  <TextBlock Name="SessionTitleText" Text="{Binding Current.TitleOrPlaceholder}"
+                  <TextBlock Name="SessionTitleText"
                              FontWeight="Medium"
                              Foreground="{DynamicResource TextPrimaryBrush}"
                              TextTrimming="CharacterEllipsis"
@@ -1345,30 +1344,32 @@
                   </Panel>
                 </StackPanel>
               </Border>
-              <Border Grid.Column="5" Name="TitleHubSync"
-                      Background="Transparent"
-                      Margin="8,0,0,0"
-                      VerticalAlignment="Center"
-                      IsVisible="{Binding Current.ShowHubSyncStatus}"
-                      ToolTip.Tip="{Binding Current.HubSyncToolTip}"
-                      ToolTip.ShowDelay="200">
-                <Panel>
-                  <c:Icon Size="13" Data="{StaticResource IconCloudCheck}" Stroke="{DynamicResource SuccessBrush}"
-                          IsVisible="{Binding Current.IsHubSynced}" VerticalAlignment="Center" />
-                  <c:Ring Width="12" Height="12" StrokeWidth="1.5"
-                          IsSpinning="{Binding Current.IsHubSyncing}"
-                          IsVisible="{Binding Current.IsHubSyncing}"
-                          TrackBrush="{DynamicResource RingTrackBrush}"
-                          SpinBrush="{DynamicResource AccentBrush}"
-                          VerticalAlignment="Center" />
-                  <c:Icon Size="13" Data="{StaticResource IconCloud}" Stroke="{DynamicResource WaitingBrush}"
-                          IsVisible="{Binding Current.IsHubPending}" VerticalAlignment="Center" />
-                </Panel>
-              </Border>
             </Grid>
           </Grid>
 
           <StackPanel Grid.Column="1" Name="TitleButtons" Orientation="Horizontal">
+            <Button Theme="{StaticResource IconButton}" Classes="hubsync" VerticalAlignment="Center"
+                    Classes.syncing="{Binding Hub.IsSyncing}" Classes.session="{Binding Current.ShowHubSyncStatus}"
+                    Command="{Binding OpenHubSettingsCommand}" ToolTip.ShowDelay="200">
+              <Panel>
+                <c:Ring Name="HubActivity" Width="14" Height="14" StrokeWidth="1.6"
+                        IsVisible="{Binding IsSpinning, RelativeSource={RelativeSource Self}}"
+                        TrackBrush="{DynamicResource RingTrackBrush}" SpinBrush="{DynamicResource AccentBrush}">
+                  <c:Ring.IsSpinning>
+                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                      <Binding Path="Hub.IsSyncing" />
+                      <Binding Path="Current.IsHubSyncing" />
+                    </MultiBinding>
+                  </c:Ring.IsSpinning>
+                </c:Ring>
+                <Panel IsVisible="{Binding !#HubActivity.IsSpinning}">
+                  <c:Icon Size="13" Data="{StaticResource IconCloudCheck}" Stroke="{DynamicResource SuccessBrush}"
+                          IsVisible="{Binding Current.IsHubSynced}" VerticalAlignment="Center" />
+                  <c:Icon Size="13" Data="{StaticResource IconCloud}" Stroke="{DynamicResource WaitingBrush}"
+                          IsVisible="{Binding Current.IsHubPending}" VerticalAlignment="Center" />
+                </Panel>
+              </Panel>
+            </Button>
             <Button Theme="{StaticResource IconButton}"
                     Classes.on="{Binding IsSidePanelOpen}"
                     IsEnabled="{Binding !Current.IsFilesView}"

@@ -2650,11 +2650,16 @@
 
       <!-- One chip per model; clicking the current one opens the full picker. -->
       <StackPanel Orientation="Horizontal" Spacing="0" Classes="modelstrip" Classes.compact="{Binding CompactModelPicker}">
-        <!-- The agent the session runs on: Claude Code, Codex or OpenCode. Switchable until the first prompt. -->
+        <!-- After the first prompt the harness is fixed, so its name stays visible without a button. -->
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="9,0,15,0" VerticalAlignment="Center"
+                    IsVisible="{Binding !CanSwitchBackend}" IsHitTestVisible="False">
+          <c:AgentLogo Size="14" Backend="{Binding Backend}" FillOpacity="0.65" />
+          <TextBlock Classes="status muted" Text="{Binding BackendName}" VerticalAlignment="Center" />
+        </StackPanel>
         <Button Name="BackendChip"
                 Theme="{StaticResource ChipButton}"
                 Classes="backendchip"
-                IsEnabled="{Binding CanSwitchBackend}"
+                IsVisible="{Binding CanSwitchBackend}"
                 Margin="0,0,6,0"
                 ToolTip.Tip="{Binding BackendToolTip}">
           <StackPanel Orientation="Horizontal">

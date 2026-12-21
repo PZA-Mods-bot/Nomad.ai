@@ -366,7 +366,7 @@
                 </Transitions>
               </Setter>
             </Style>
-            <Style Selector="Border.chat Border.agentlogo c|AgentLogo">
+            <Style Selector="Border.chat Border.agentlogo:not(.colorful) c|AgentLogo">
               <Setter Property="Tint" Value="#BDBDBD" />
             </Style>
             <Style Selector="c|StatusMark, c|Ring.switchingmark">
@@ -675,7 +675,7 @@
                             VerticalAlignment="Center"
                             IsVisible="{Binding IsElsewhere}"
                             ToolTip.Tip="Running in another Nomad window or a terminal" />
-                    <Border Classes="agentlogo leading" Classes.shown="{Binding ShowLogo}" Background="Transparent"
+                    <Border Classes="agentlogo leading" Classes.shown="{Binding ShowLogo}" Classes.colorful="{DynamicResource ColorfulHarnessIcons}" Background="Transparent"
                             IsVisible="{DynamicResource ChatStyle}" ToolTip.Tip="{Binding BackendName}">
                       <c:AgentLogo Size="15" Backend="{Binding Backend}" />
                     </Border>
@@ -1276,7 +1276,7 @@
                          Margin="6,0,0,0"
                          IsVisible="{Binding !Current.HasTitle}"
                          VerticalAlignment="Center" />
-              <!-- The project's name, then "|" before the branch. -->
+              <!-- The project's name, followed by the branch icon. -->
               <StackPanel Grid.Column="2" Name="TitleProject" Orientation="Horizontal"
                           Spacing="6"
                           Margin="6,0,0,0"
@@ -1290,7 +1290,6 @@
                            Classes="muted gitname"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" />
-                <TextBlock Text="|" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding Current.IsGitFolder}" />
               </StackPanel>
               <StackPanel Grid.Column="3" Name="TitleBranch"
                           Orientation="Horizontal"

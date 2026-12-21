@@ -60,6 +60,7 @@ public partial class SessionView : UserControl
 
         // Chips keep their hover fill while their menu is open, as in the original.
         TrackOpen(ModelChip, ModelChip.Flyout);
+        TrackOpen(BackendChip, BackendChip.Flyout);
         TrackOpen(ModeRow, FlyoutBase.GetAttachedFlyout(ModeRow));
         TrackOpen(FolderChip, FlyoutBase.GetAttachedFlyout(FolderChip));
         TrackOpen(AdditionalFoldersChip, AdditionalFoldersChip.Flyout);

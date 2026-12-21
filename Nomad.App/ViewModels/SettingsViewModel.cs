@@ -61,6 +61,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Theme = s.Theme;
         ChatStyle = s.ChatStyle;
         ChatDarker = s.ChatDarker;
+        ColorfulHarnessIcons = s.ColorfulHarnessIcons;
         ChatAccent = new ThemeColorRow(new ThemeToken("Accent", "Chat", "Accent"), Themes.ChatAccent, s.ChatAccent, ChangeChatAccent);
         AgentAccounts =
         [
@@ -317,6 +318,23 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// </summary>
     [RelayCommand]
     private void ToggleChatDarker() => ChatDarker = !ChatDarker;
+
+    /// <summary>
+    /// Keep the original harness colors in the Chat sidebar.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ColorfulHarnessIcons { get; set; }
+
+    /// <summary>
+    /// Repaint the visible rows immediately.
+    /// </summary>
+    partial void OnColorfulHarnessIconsChanged(bool value) => Apply(s => s.ColorfulHarnessIcons = value, appearance: true);
+
+    /// <summary>
+    /// Switch the sidebar between monochrome and original harness artwork.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleHarnessColors() => ColorfulHarnessIcons = !ColorfulHarnessIcons;
 
     /// <summary>
     /// Save the accent separately so Classic presets remain intact.

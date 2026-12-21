@@ -201,6 +201,7 @@ public partial class App : Application
     {
         // Theme: the palette's resources follow at once; rendered markdown (brushes picked in code) is rebuilt.
         set("ChatStyle", settings.ChatStyle);
+        set("ColorfulHarnessIcons", settings.ColorfulHarnessIcons);
         if (app.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
             ApplyTextRendering(window, settings.ChatStyle);
 

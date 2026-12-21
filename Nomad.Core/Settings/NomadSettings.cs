@@ -33,6 +33,11 @@ public sealed partial class NomadSettings
     public bool ChatDarker { get; set; }
 
     /// <summary>
+    /// Show the original harness colors on Chat sidebar rows.
+    /// </summary>
+    public bool ColorfulHarnessIcons { get; set; }
+
+    /// <summary>
     /// Chat omits the default agent's logo. Classic uses the separately chosen main agent.
     /// </summary>
     [JsonIgnore]

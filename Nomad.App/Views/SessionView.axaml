@@ -136,7 +136,7 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <!-- Narrower still (the side panel open on a small window): the branch chip and the effort slider lose their words. -->
-    <Style Selector="Grid.tight TextBlock.branchtext, Grid.tight TextBlock.effortlabel">
+    <Style Selector="Grid.tight TextBlock.branchtext:not(.harness), c|SessionLayout:not(.chat) Grid.tight TextBlock.harness, Grid.tight TextBlock.effortlabel">
       <Setter Property="IsVisible" Value="False" />
     </Style>
 
@@ -674,15 +674,36 @@
       <Setter Property="FillBrush" Value="{DynamicResource AccentBrush}" />
       <Setter Property="KnobBrush" Value="{DynamicResource AccentKnobBrush}" />
     </Style>
-    <!-- Chat shows the current model as plain text and keeps shortcuts for other favorites. -->
-    <Style Selector="c|SessionLayout.chat Button.modelchip:not(.favorite), c|SessionLayout.chat Button.modelchip.selected">
+    <!-- Preserve favorite order and highlight the current model in place. -->
+    <Style Selector="c|SessionLayout.chat Button.modelchip:not(.favorite):not(.selected)">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <Style Selector="c|SessionLayout.chat TextBlock.currentmodel">
+    <Style Selector="c|SessionLayout.chat Button.modelchip.selected">
       <Setter Property="MaxWidth" Value="156" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Background" Value="{DynamicResource BgSelectedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderInputBrush}" />
     </Style>
-    <Style Selector="c|SessionLayout.chat Grid.tiny TextBlock.currentmodel">
+    <Style Selector="c|SessionLayout.chat Button.modelchip.selected TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Grid.tiny Button.modelchip.selected">
       <Setter Property="MaxWidth" Value="115" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Button.backendchip TextBlock.harness">
+      <Setter Property="MaxWidth" Value="0" />
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="ClipToBounds" Value="True" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="MaxWidth" Duration="0:0:0.18" Easing="CubicEaseOut" />
+          <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="c|SessionLayout.chat Button.backendchip:pointerover TextBlock.harness, c|SessionLayout.chat Button.backendchip.open TextBlock.harness">
+      <Setter Property="MaxWidth" Value="110" />
+      <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Grid.modelarrow">
       <Setter Property="RenderTransform" Value="rotate(0deg)" />
@@ -2635,9 +2656,9 @@
                 IsEnabled="{Binding CanSwitchBackend}"
                 Margin="0,0,6,0"
                 ToolTip.Tip="{Binding BackendToolTip}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <c:AgentLogo Size="13" Backend="{Binding Backend}" />
-            <TextBlock Classes="status branchtext" Text="{Binding BackendName}" VerticalAlignment="Center" />
+          <StackPanel Orientation="Horizontal">
+            <c:AgentLogo Size="14" Backend="{Binding Backend}" />
+            <TextBlock Classes="status harness branchtext" Padding="6,0,0,0" Text="{Binding BackendName}" VerticalAlignment="Center" />
           </StackPanel>
           <Button.Flyout>
             <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="menu">
@@ -2686,9 +2707,6 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-
-        <TextBlock Classes="status currentmodel" Text="{Binding ModelName}" TextTrimming="CharacterEllipsis"
-                   Margin="6,0" VerticalAlignment="Center" IsVisible="{DynamicResource ChatStyle}" />
 
         <!-- Effort: Default followed by the levels for this model. -->
         <StackPanel Orientation="Horizontal" Spacing="8" Classes="effortstrip" Classes.none="{Binding !HasEffortLevels}" ToolTip.Tip="{Binding EffortToolTip}">

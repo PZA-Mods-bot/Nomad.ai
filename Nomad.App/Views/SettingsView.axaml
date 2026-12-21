@@ -630,6 +630,16 @@
               </Grid>
               <Border Classes="rowline" IsVisible="{Binding ChatStyle}" />
               <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ChatStyle}" IsVisible="False">
+                <TextBlock Text="Colorful harness icons in sidebar" Classes="rowlabel" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Padding="6" VerticalAlignment="Center"
+                        Command="{Binding ToggleHarnessColorsCommand}" AutomationProperties.Name="Colorful harness icons in sidebar">
+                  <Border Classes="switch large" Classes.on="{Binding ColorfulHarnessIcons}">
+                    <Ellipse />
+                  </Border>
+                </Button>
+              </Grid>
+              <Border Classes="rowline" IsVisible="{Binding ChatStyle}" />
+              <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ChatStyle}" IsVisible="False">
                 <TextBlock Text="Accent color" Classes="rowlabel" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <Border Classes="swatch" Background="{Binding ChatAccent.Swatch}" PointerPressed="OnSwatchPressed" ToolTip.Tip="Pick a color">

@@ -165,6 +165,7 @@
     </Setter>
   </Style>
   <Style Selector="Border.switch.on > Ellipse">
+    <Setter Property="Fill" Value="{DynamicResource AccentKnobBrush}" />
     <Setter Property="RenderTransform" Value="translateX(10px)" />
   </Style>
   <!-- The settings' switches: a size up. -->

@@ -953,10 +953,10 @@ public partial class SessionView : UserControl
 
                 break;
             case "model":
-                ModelChip.Flyout?.ShowAt(ModelChip);
+                ShowModelMenu();
                 break;
             case "mode":
-                ModelChip.Flyout?.ShowAt(ModelChip);
+                ShowModelMenu();
                 Dispatcher.UIThread.Post(() => FlyoutBase.ShowAttachedFlyout(ModeRow), DispatcherPriority.Loaded);
                 break;
             case "folder":
@@ -1285,6 +1285,16 @@ public partial class SessionView : UserControl
         e.Handled = true;
     }
 
+    /// <summary>
+    /// Open the existing picker from the Chat prompt.
+    /// </summary>
+    private void OnChatModelClick(object? sender, RoutedEventArgs e) => ShowModelMenu();
+
+    /// <summary>
+    /// Anchor the picker to the visible model control in either style.
+    /// </summary>
+    private void ShowModelMenu() => ModelChip.Flyout?.ShowAt(ChatModel.IsVisible ? ChatModel : ModelChip);
+
     /// <summary>A status-row model chip: picks that model, or opens the full picker when it is already the one.</summary>
     private void OnModelChipClick(object? sender, RoutedEventArgs e)
     {
@@ -1292,7 +1302,7 @@ public partial class SessionView : UserControl
         {
             if (option.IsSelected)
             {
-                ModelChip.Flyout?.ShowAt(ModelChip);
+                ShowModelMenu();
             }
             else
             {

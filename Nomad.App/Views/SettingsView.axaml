@@ -599,8 +599,36 @@
               <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
               <TextBlock Classes="searchpage" Text="Appearance" IsVisible="{Binding IsSearching}" />
               <TextBlock Text="Theme" Classes="pagetitle" />
-
               <Grid Classes="row" ColumnDefinitions="*,Auto">
+                <StackPanel VerticalAlignment="Center" Margin="0,12,16,12">
+                  <TextBlock Text="Interface style" Classes="rowlabel" />
+                  <TextBlock Text="Chat uses a dark workspace and a centered prompt for new sessions." Classes="rowhint" />
+                </StackPanel>
+                <Border Grid.Column="1" Classes="segments">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton Theme="{StaticResource SegmentButton}" GroupName="Layout" IsChecked="{Binding ClassicStyle}" Content="Classic" />
+                    <RadioButton Theme="{StaticResource SegmentButton}" GroupName="Layout" IsChecked="{Binding ChatStyle}" Content="Chat" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+              <Border Classes="rowline" />
+              <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ChatStyle}" IsVisible="False">
+                <TextBlock Text="Accent color" Classes="rowlabel" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Border Classes="swatch" Background="{Binding ChatAccent.Swatch}" PointerPressed="OnSwatchPressed" ToolTip.Tip="Pick a color">
+                    <FlyoutBase.AttachedFlyout>
+                      <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="menu">
+                        <c:ColorPad ShowAlpha="False" Color="{Binding ChatAccent.Color}" Margin="5" />
+                      </Flyout>
+                    </FlyoutBase.AttachedFlyout>
+                  </Border>
+                  <Border Classes="field" Width="96" Height="26" Padding="8,0">
+                    <TextBox Theme="{StaticResource BareTextBox}" Text="{Binding ChatAccent.Hex}" MaxLength="7" FontSize="{DynamicResource UiFontSizeSmall}" />
+                  </Border>
+                  <Button Theme="{StaticResource LineButton}" Command="{Binding ChatAccent.ResetCommand}" Content="White" />
+                </StackPanel>
+              </Grid>
+              <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ClassicStyle}" IsVisible="False">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">
                   <TextBlock Text="Theme" Classes="rowlabel" />
                   <TextBlock Text="System follows the Windows app mode." Classes="rowhint" />
@@ -613,9 +641,9 @@
                   </StackPanel>
                 </Border>
               </Grid>
-              <Border Classes="rowline" />
+              <Border Classes="rowline" IsVisible="{Binding ClassicStyle}" />
 
-              <Grid Classes="row" ColumnDefinitions="*,Auto">
+              <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ClassicStyle}" IsVisible="False">
                 <StackPanel VerticalAlignment="Center" Margin="0,12,16,12">
                   <TextBlock Text="Color theme" Classes="rowlabel" />
                   <TextBlock Text="Nomad and its presets are built in. Duplicate a theme to make one of your own and change its colors, or import one exported as JSON."
@@ -661,6 +689,7 @@
                 </StackPanel>
               </Grid>
 
+              <StackPanel IsVisible="{Binding ClassicStyle}">
               <!-- Why an import or export failed. -->
               <TextBlock Classes="rowhint failed" Text="{Binding ThemeFileProblem}" Margin="0,0,0,12"
                          c:Fold.IsOpen="{Binding ThemeFileProblem, Converter={x:Static ObjectConverters.IsNotNull}}" IsVisible="False" />
@@ -717,6 +746,8 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+              </StackPanel>
+
               </StackPanel>
 
               <TextBlock Text="Text" Classes="pagetitle" Margin="0,40,0,10" />
@@ -779,7 +810,7 @@
               </Grid>
               <Border Classes="rowline" />
 
-              <Grid Classes="row" ColumnDefinitions="*,Auto">
+              <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ClassicStyle}" IsVisible="False">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">
                   <TextBlock Text="Compact model picker" Classes="rowlabel" />
                   <TextBlock Text="The status row shows only the current model. The other models and the effort slider are in its menu."
@@ -791,7 +822,7 @@
                   </Border>
                 </Button>
               </Grid>
-              <Border Classes="rowline" />
+              <Border Classes="rowline" IsVisible="{Binding ClassicStyle}" />
 
               <Grid Classes="row" ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">
@@ -807,7 +838,7 @@
               </Grid>
               <Border Classes="rowline" />
 
-              <Grid Classes="row" ColumnDefinitions="*,Auto">
+              <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ClassicStyle}" IsVisible="False">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">
                   <TextBlock Text="Usage on new sessions" Classes="rowlabel" />
                   <TextBlock Text="Show your chosen usage cards above recent projects."
@@ -819,7 +850,7 @@
                   </Border>
                 </Button>
               </Grid>
-              <Border Classes="rowline" />
+              <Border Classes="rowline" IsVisible="{Binding ClassicStyle}" />
 
               <Grid Classes="row" ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">

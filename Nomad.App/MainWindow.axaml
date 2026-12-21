@@ -131,7 +131,7 @@
               ClipToBounds="True"
               Background="{DynamicResource BgSidebarBrush}"
               BorderBrush="{DynamicResource BorderDividerBrush}"
-              BorderThickness="0,0,1,0">
+              BorderThickness="{DynamicResource SidebarEdge}">
         <Border.Styles>
           <Style Selector="Border#Sidebar">
             <Setter Property="Width" Value="{Binding SidebarWidth}" />
@@ -498,7 +498,7 @@
                 </Button.ContextMenu>
                 <!-- The first line keeps the row's 29 px, so its marks stay at the top when the project line shows. -->
                 <Panel>
-                  <Border Classes="selbar"
+                  <Border Classes="selbar" IsVisible="{DynamicResource ClassicStyle}"
                           Width="2.5"
                           CornerRadius="1.5"
                           Background="{DynamicResource AccentBrush}"
@@ -1102,6 +1102,7 @@
 
       <!-- ============================================================ main -->
       <Grid Grid.Column="1" RowDefinitions="40,*">
+        <Border Grid.RowSpan="2" Background="{DynamicResource BgSidebarBrush}" IsVisible="{DynamicResource ChatStyle}" />
         <Border Grid.Row="0">
         <Grid Name="TitleBar"
               ColumnDefinitions="*,Auto"
@@ -1289,7 +1290,10 @@
         </Grid>
         </Border>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+        <Border Grid.Row="1" Background="{DynamicResource BgMainBrush}" ClipToBounds="True"
+                BorderBrush="{DynamicResource BorderDividerBrush}" BorderThickness="{DynamicResource WorkspaceEdge}"
+                CornerRadius="{DynamicResource WorkspaceCorner}">
+        <Grid ColumnDefinitions="*,Auto">
           <!-- The session, or the pull requests and issues page in its place: they crossfade. -->
           <Panel>
             <ContentControl Content="{Binding Current}" c:Crossfade.IsShown="{Binding ShowSessionChrome}">
@@ -1344,6 +1348,7 @@
             <Border HorizontalAlignment="Left" Margin="3,0,0,0" />
           </Border>
         </Grid>
+        </Border>
       </Grid>
     </Grid>
 

@@ -416,6 +416,8 @@
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 
+  <SolidColorBrush x:Key="AccentKnobBrush" Color="White" />
+
   <!-- Typography -->
   <FontFamily x:Key="UiFont">fonts:Inter#Inter, Segoe UI</FontFamily>
   <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>

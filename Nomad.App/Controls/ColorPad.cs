@@ -16,6 +16,12 @@ public sealed class ColorPad : Control
     public static readonly StyledProperty<Color> ColorProperty =
         AvaloniaProperty.Register<ColorPad, Color>(nameof(Color), Colors.White, defaultBindingMode: BindingMode.TwoWay);
 
+    /// <summary>
+    /// Whether this color accepts an opacity channel.
+    /// </summary>
+    public static readonly StyledProperty<bool> ShowAlphaProperty =
+        AvaloniaProperty.Register<ColorPad, bool>(nameof(ShowAlpha), true);
+
     private const double StripHeight = 12;
     private const double Gap = 10;
     private const double RingRadius = 7;
@@ -58,7 +64,8 @@ public sealed class ColorPad : Control
 
     static ColorPad()
     {
-        AffectsRender<ColorPad>(ColorProperty);
+        AffectsRender<ColorPad>(ColorProperty, ShowAlphaProperty);
+        AffectsMeasure<ColorPad>(ShowAlphaProperty);
         CursorProperty.OverrideDefaultValue<ColorPad>(new Cursor(StandardCursorType.Hand));
     }
 
@@ -73,13 +80,27 @@ public sealed class ColorPad : Control
         set => SetValue(ColorProperty, value);
     }
 
+    /// <summary>
+    /// Show the opacity strip for colors that support transparency.
+    /// </summary>
+    public bool ShowAlpha
+    {
+        get => GetValue(ShowAlphaProperty);
+        set => SetValue(ShowAlphaProperty, value);
+    }
+
+    /// <summary>
+    /// Space below the square for the hue and optional opacity strips.
+    /// </summary>
+    private double StripsHeight => (ShowAlpha ? 2 : 1) * (Gap + StripHeight);
+
     protected override Size MeasureOverride(Size availableSize)
     {
         var width = Math.Min(availableSize.Width, 220);
-        return new Size(width, width * 0.66 + 2 * (Gap + StripHeight));
+        return new Size(width, width * 0.66 + StripsHeight);
     }
 
-    private Rect Square => new(0, 0, Bounds.Width, Bounds.Height - 2 * (Gap + StripHeight));
+    private Rect Square => new(0, 0, Bounds.Width, Bounds.Height - StripsHeight);
 
     private Rect HueStrip => new(0, Square.Bottom + Gap, Bounds.Width, StripHeight);
 
@@ -128,7 +149,9 @@ public sealed class ColorPad : Control
         }
 
         var p = e.GetPosition(this);
-        _dragging = p.Y <= Square.Bottom + Gap / 2 ? Part.Square : p.Y <= HueStrip.Bottom + Gap / 2 ? Part.Hue : Part.Alpha;
+        _dragging = p.Y <= Square.Bottom + Gap / 2 ? Part.Square : Part.Hue;
+        if (ShowAlpha && p.Y > HueStrip.Bottom + Gap / 2) _dragging = Part.Alpha;
+
         _glide?.Stop();
         e.Pointer.Capture(this);
         SetFromPointer(p);
@@ -194,6 +217,10 @@ public sealed class ColorPad : Control
 
         context.DrawRectangle(HueBrush, null, hue, StripHeight / 2, StripHeight / 2);
 
+        DrawRing(context, new Point(square.X + s * square.Width, square.Y + (1 - v) * square.Height), opaque);
+        DrawRing(context, new Point(Along(hue, h / 360), hue.Center.Y), FromHsva((h, 1, 1, 1)));
+        if (!ShowAlpha) return;
+
         // Opacity over a checkerboard, so what is see-through shows.
         using (context.PushClip(new RoundedRect(alpha, StripHeight / 2)))
         {
@@ -209,8 +236,6 @@ public sealed class ColorPad : Control
             context.FillRectangle(Gradient(Color.FromArgb(0, opaque.R, opaque.G, opaque.B), opaque, horizontal: true), alpha);
         }
 
-        DrawRing(context, new Point(square.X + s * square.Width, square.Y + (1 - v) * square.Height), opaque);
-        DrawRing(context, new Point(Along(hue, h / 360), hue.Center.Y), FromHsva((h, 1, 1, 1)));
         DrawRing(context, new Point(Along(alpha, a), alpha.Center.Y), FromHsva((h, s, v, a)));
     }
 

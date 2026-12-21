@@ -127,46 +127,9 @@ public partial class App : Application
             return;
         }
 
-        Set("UiFont", Fonts.Ui(settings.InterfaceFont));
-        Set("MonoFont", Fonts.Code(settings.CodeFont));
-        var uiSize = settings.InterfaceTextSize switch
-        {
-            "Small" => 12.0,
-            "Large" => 14.0,
-            _ => 13.0,
-        };
-        Set("UiFontSize", uiSize);
-        Set("UiFontSizeSmall", uiSize - 1);
-        Set("UiFontSizeTiny", uiSize - 2);
-        Set("UiFontSizeLarge", uiSize + 1);
-        Set("UiFontSizeTitle", uiSize + 3);
-        Set("ColumnMaxWidth", ColumnWidth(settings.TranscriptWidth));
-
         var style = MarkdownStyle.From(settings.TextSize, settings.InterfaceFont, settings.CodeFont);
-        Set("BodyFontSize", style.BodySize);
-        Set("BodyLineHeight", style.LineHeight);
-        Set("CodeFontSize", style.CodeSize);
-
-        // The code editor's size in points, drawn at whole pixels as Visual Studio does (10 pt is 13 px, not 13.33);
-        // its lines keep VS's 17 px to 10 pt spacing.
-        var editorSize = Math.Clamp(settings.EditorFontSize, 6, 32) * 4 / 3.0;
-        Set("EditorFontSize", Math.Round(editorSize));
-        Set("EditorLineHeight", Math.Round(editorSize * 1.275));
-
-        // Theme: the palette's resources follow at once; rendered markdown (brushes picked in code) is rebuilt.
-        var theme = settings.Theme switch
-        {
-            "Light" => Avalonia.Styling.ThemeVariant.Light,
-            "System" => Avalonia.Styling.ThemeVariant.Default,
-            _ => Avalonia.Styling.ThemeVariant.Dark,
-        };
-        var themeChanged = app.RequestedThemeVariant != theme;
-        if (themeChanged)
-        {
-            app.RequestedThemeVariant = theme;
-        }
-
-        themeChanged |= Infrastructure.Themes.Use(settings.ColorTheme);
+        ApplyTypography(settings, style, Set);
+        var themeChanged = ApplyWorkspace(app, settings, Set);
 
         var old = MarkdownStyle.Current;
         if (themeChanged || old.BodySize != style.BodySize || old.CodeSize != style.CodeSize ||
@@ -188,6 +151,68 @@ public partial class App : Application
                 app.Resources[key] = value;
             }
         }
+    }
+
+    /// <summary>
+    /// Update shared UI, transcript and editor measurements.
+    /// </summary>
+    private static void ApplyTypography(NomadSettings settings, MarkdownStyle style, Action<string, object> set)
+    {
+        set("UiFont", Fonts.Ui(settings.InterfaceFont));
+        set("MonoFont", Fonts.Code(settings.CodeFont));
+        var uiSize = settings.InterfaceTextSize switch
+        {
+            "Small" => 12.0,
+            "Large" => 14.0,
+            _ => 13.0,
+        };
+        set("UiFontSize", uiSize);
+        set("UiFontSizeSmall", uiSize - 1);
+        set("UiFontSizeTiny", uiSize - 2);
+        set("UiFontSizeLarge", uiSize + 1);
+        set("UiFontSizeTitle", uiSize + 3);
+        set("ColumnMaxWidth", ColumnWidth(settings.TranscriptWidth));
+
+        set("BodyFontSize", style.BodySize);
+        set("BodyLineHeight", style.LineHeight);
+        set("CodeFontSize", style.CodeSize);
+
+        // The code editor's size in points, drawn at whole pixels as Visual Studio does (10 pt is 13 px, not 13.33);
+        // its lines keep VS's 17 px to 10 pt spacing.
+        var editorSize = Math.Clamp(settings.EditorFontSize, 6, 32) * 4 / 3.0;
+        set("EditorFontSize", Math.Round(editorSize));
+        set("EditorLineHeight", Math.Round(editorSize * 1.275));
+    }
+
+    /// <summary>
+    /// Update the workspace geometry and palette, reporting whether rendered markdown needs new brushes.
+    /// </summary>
+    private static bool ApplyWorkspace(Application app, NomadSettings settings, Action<string, object> set)
+    {
+        // Theme: the palette's resources follow at once; rendered markdown (brushes picked in code) is rebuilt.
+        set("ChatStyle", settings.ChatStyle);
+        set("ClassicStyle", !settings.ChatStyle);
+        set("WorkspaceCorner", new CornerRadius(settings.ChatStyle ? 14 : 0, 0, 0, 0));
+        set("WorkspaceEdge", settings.ChatStyle ? new Thickness(1, 1, 0, 0) : default);
+        set("SidebarEdge", settings.ChatStyle ? default : new Thickness(0, 0, 1, 0));
+
+        var theme = (settings.ChatStyle ? "Dark" : settings.Theme) switch
+        {
+            "Light" => Avalonia.Styling.ThemeVariant.Light,
+            "System" => Avalonia.Styling.ThemeVariant.Default,
+            _ => Avalonia.Styling.ThemeVariant.Dark,
+        };
+        var themeChanged = app.RequestedThemeVariant != theme;
+        if (themeChanged)
+        {
+            app.RequestedThemeVariant = theme;
+        }
+
+        themeChanged |= settings.ChatStyle
+            ? Infrastructure.Themes.UseChat(settings.ChatAccent)
+            : Infrastructure.Themes.Use(settings.ColorTheme);
+
+        return themeChanged;
     }
 
     /// <summary>Re-renders markdown after the theme's colors changed (its brushes are picked in code).</summary>

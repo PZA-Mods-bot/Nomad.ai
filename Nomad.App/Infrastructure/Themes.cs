@@ -180,8 +180,59 @@ public static class Themes
         return Apply(id, id == DefaultId ? null : ThemePresets.Find(id) ?? ColorThemeStore.Load(Folder, id));
     }
 
-    /// <summary>Lays <paramref name="theme"/> over the palette (null: the built-in theme alone). False if nothing changed.</summary>
-    public static bool Apply(string id, CustomTheme? theme)
+    /// <summary>
+    /// Apply the Chat surfaces and one accent without changing the saved Classic palette.
+    /// </summary>
+    public static bool UseChat(string? hex)
+    {
+        var accent = TryParse(hex, out var color) ? Color.FromRgb(color.R, color.G, color.B) : Colors.White;
+        var id = "chat:" + Hex(accent);
+        if (AppliedId == id) return false;
+
+        var theme = new CustomTheme
+        {
+            Dark = new()
+            {
+                ["BgSidebar"] = "#171717",
+                ["BgMain"] = "#181818",
+                ["BgRaised"] = "#242424",
+                ["BgInput"] = "#232323",
+                ["BgSelected"] = "#292929",
+                ["Border"] = "#303030",
+                ["TextPrimary"] = "#FAFAFA",
+                ["TextMuted"] = "#999999",
+                ["Accent"] = Hex(accent),
+                ["Ring"] = Hex(accent),
+            },
+        };
+
+        return Apply(id, theme, accent);
+    }
+
+    /// <summary>
+    /// Keep accent controls legible across the picker range, including very dark colors.
+    /// </summary>
+    private static void SetChatColors(ResourceDictionary palette, Color accent)
+    {
+        static double Linear(double channel) => channel <= .04045 ? channel / 12.92 : Math.Pow((channel + .055) / 1.055, 2.4);
+
+        var luminance = .2126 * Linear(accent.R / 255d) + .7152 * Linear(accent.G / 255d) + .0722 * Linear(accent.B / 255d);
+        var ink = luminance > .179 ? Colors.Black : Colors.White;
+        Set(palette, "TextOnAccent", ink);
+        Set(palette, "AccentKnob", ink);
+        Set(palette, "ClaudeBrand", Colors.White);
+        Set(palette, "AntigravityBrand", Colors.White);
+        Set(palette, "Unread", accent);
+        Set(palette, "Check", accent);
+        Set(palette, "BgSearch", Color.Parse("#232323"));
+        Set(palette, "BorderDivider", Color.Parse("#262626"));
+        Set(palette, "ComposerFocus", Color.Parse("#555555"));
+    }
+
+    /// <summary>
+    /// Replace the palette overlay. A null theme restores the built-in palette.
+    /// </summary>
+    public static bool Apply(string id, CustomTheme? theme, Color? chatAccent = null)
     {
         AppliedId = id;
         if (Application.Current is not { } app)
@@ -202,21 +253,28 @@ public static class Themes
             return true;
         }
 
-        var overlay = new ResourceDictionary();
-        overlay.ThemeDictionaries[ThemeVariant.Dark] = Variant(theme.Dark, ThemeVariant.Dark);
-        overlay.ThemeDictionaries[ThemeVariant.Light] = Variant(theme.Light, ThemeVariant.Light);
+        var overlay = CreateOverlay(theme, chatAccent);
         var index = _overlay is null ? -1 : merged.IndexOf(_overlay);
-        if (index >= 0)
-        {
-            merged[index] = overlay;
-        }
-        else
-        {
-            merged.Add(overlay);
-        }
+        if (index >= 0) merged[index] = overlay;
+        else merged.Add(overlay);
 
         _overlay = overlay;
         return true;
+    }
+
+    /// <summary>
+    /// Build both variants before publishing the replacement to open windows.
+    /// </summary>
+    private static ResourceDictionary CreateOverlay(CustomTheme theme, Color? chatAccent)
+    {
+        var overlay = new ResourceDictionary();
+        var dark = Variant(theme.Dark, ThemeVariant.Dark);
+        if (chatAccent is { } accent) SetChatColors(dark, accent);
+
+        overlay.ThemeDictionaries[ThemeVariant.Dark] = dark;
+        overlay.ThemeDictionaries[ThemeVariant.Light] = Variant(theme.Light, ThemeVariant.Light);
+
+        return overlay;
     }
 
     public static bool TryParse(string? text, out Color color)

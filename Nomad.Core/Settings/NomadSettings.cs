@@ -22,6 +22,16 @@ public sealed partial class NomadSettings
     /// <summary>Small | Medium | Large (sidebar, menus, status row: 12 / 13 / 14 px).</summary>
     public string InterfaceTextSize { get; set; } = "Medium";
 
+    /// <summary>
+    /// Use the dark Chat layout while preserving the Classic theme preferences.
+    /// </summary>
+    public bool ChatStyle { get; set; }
+
+    /// <summary>
+    /// The Chat accent in hexadecimal. Null restores white.
+    /// </summary>
+    public string? ChatAccent { get; set; }
+
     /// <summary>Dark | Light | System (follows the Windows app mode).</summary>
     public string Theme { get; set; } = "Dark";
 

@@ -579,9 +579,90 @@
       <Setter Property="RenderTransform" Value="scale(1)" />
     </Style>
 
+    <Style Selector="c|SessionLayout.chat.new">
+      <Setter Property="SpacerWeight" Value="1" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat ScrollViewer#Dashboard">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ScrollViewer#Dashboard">
+      <Setter Property="IsVisible" Value="{Binding IsNew}" />
+    </Style>
+    <Style Selector="TextBlock#Greeting">
+      <Setter Property="FontSize" Value="28" />
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat.new TextBlock#Greeting">
+      <Setter Property="c:Fold.IsOpen" Value="True" />
+    </Style>
+    <Style Selector="StackPanel#ComposeArea, Grid#StatusRow">
+      <Setter Property="MaxWidth" Value="{DynamicResource ColumnMaxWidth}" />
+    </Style>
+    <Style Selector="StackPanel#ComposeArea">
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="MaxWidth" Duration="0:0:0.22" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="c|SessionLayout.chat.new StackPanel#ComposeArea, c|SessionLayout.chat.new Grid#StatusRow">
+      <Setter Property="MaxWidth" Value="660" />
+    </Style>
+    <Style Selector="TextBox#Composer">
+      <Setter Property="PlaceholderText" Value="{Binding ComposerPlaceholder}" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat.new TextBox#Composer:not(.suggestion)">
+      <Setter Property="PlaceholderText" Value="Ask Nomad" />
+    </Style>
+    <Style Selector="Button#SendButton">
+      <Setter Property="IsVisible" Value="{Binding ShowSendButton}" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat.new Button#SendButton">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Grid#StatusRow">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat TextBlock#FolderLabel">
+      <Setter Property="MaxWidth" Value="130" />
+    </Style>
+    <Style Selector="TextBlock#BranchLabel">
+      <Setter Property="MaxWidth" Value="180" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat TextBlock#BranchLabel">
+      <Setter Property="MaxWidth" Value="100" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat StackPanel.effortstrip">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat.small TextBlock#FolderLabel">
+      <Setter Property="MaxWidth" Value="70" />
+    </Style>
+    <Style Selector="TextBlock#InlineModel">
+      <Setter Property="MaxWidth" Value="125" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat.small TextBlock#InlineModel">
+      <Setter Property="MaxWidth" Value="78" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat.small StackPanel#InlineEffort, c|SessionLayout.chat.mini TextBlock#InlineModel,
+                     c|SessionLayout.chat.mini TextBlock#FolderLabel, c|SessionLayout.chat.small StackPanel.ahead TextBlock">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat.mini TextBlock#Greeting">
+      <Setter Property="FontSize" Value="21" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Button#SendButton">
+      <Setter Property="CornerRadius" Value="16" />
+    </Style>
     <!-- Files being dragged over the session or composer focused: subtle highlight on the frame. -->
     <Style Selector="Border#ComposerBar">
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Background" Value="{DynamicResource BgInputBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Border#ComposerBar">
+      <Setter Property="CornerRadius" Value="23" />
+      <Setter Property="Background" Value="#353535" />
     </Style>
     <Style Selector="Border#ComposerBar:pointerover">
       <Setter Property="BorderBrush" Value="{DynamicResource BorderInputBrush}" />
@@ -1344,7 +1425,12 @@
   </UserControl.DataTemplates>
 
   <!-- ================================================================ layout -->
-  <Grid RowDefinitions="*,Auto,Auto,Auto">
+  <c:SessionLayout ChatStyle="{DynamicResource ChatStyle}" Classes.new="{Binding IsNew}">
+    <c:SessionLayout.Transitions>
+      <Transitions>
+        <DoubleTransition Property="SpacerWeight" Duration="0:0:0.22" Easing="CubicEaseOut" />
+      </Transitions>
+    </c:SessionLayout.Transitions>
 
     <!-- Transcript -->
     <Panel Grid.Row="0">
@@ -1522,7 +1608,7 @@
       </Border>
 
       <!-- New session: quiet usage strip and compact project tiles. -->
-      <ScrollViewer IsVisible="{Binding IsNew}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <ScrollViewer Name="Dashboard" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="32,24" Spacing="14" MaxWidth="980">
           <Border Name="NewSessionUsage" c:Fold.IsOpen="{Binding ShowNewSessionUsage}" IsVisible="False" Background="Transparent">
             <StackPanel Spacing="6" Margin="0,0,0,18">
@@ -1765,7 +1851,9 @@
     </Border>
 
     <!-- Composer -->
-    <StackPanel Grid.Row="2" MaxWidth="{DynamicResource ColumnMaxWidth}" Margin="32,0" IsVisible="{Binding ShowComposer}">
+    <StackPanel Name="ComposeArea" Grid.Row="2" Margin="32,0" IsVisible="{Binding ShowComposer}">
+      <TextBlock Name="Greeting" Text="Ready when you are." HorizontalAlignment="Center"
+                 FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,22" />
       <!-- Switching the model of a conversation that has history: asked first, since the cache does not carry over. -->
       <Border c:Fold.IsOpen="{Binding HasPendingModel}" IsVisible="False">
         <Border Background="{DynamicResource BgRaisedBrush}"
@@ -1918,9 +2006,7 @@
       <!-- The whole bar acts as the text box: I-beam over it, a click anywhere focuses it. Images can be
            pasted into it or dropped anywhere on the session. -->
       <Border Name="ComposerBar"
-              Background="{DynamicResource BgInputBrush}"
               BorderThickness="1"
-              CornerRadius="12"
               MinHeight="46"
               Classes="composer"
               Cursor="IBeam"
@@ -2187,7 +2273,7 @@
                    Grid.Column="1"
                    Theme="{StaticResource MarkdownTextBox}"
                    Text="{Binding ComposerText}"
-                   PlaceholderText="{Binding ComposerPlaceholder}"
+                   Classes.suggestion="{Binding HasSuggestion}"
                    AcceptsReturn="True"
                    TextWrapping="Wrap"
                    FontSize="{DynamicResource UiFontSizeLarge}"
@@ -2198,6 +2284,16 @@
 
           <!-- While Claude works, Send queues the prompt and Stop sits beside it. -->
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="0,7,8,7" VerticalAlignment="Top">
+            <Button Name="ChatModel" Theme="{StaticResource ChipButton}" IsVisible="{DynamicResource ChatStyle}"
+                    Click="OnChatModelClick" ToolTip.Tip="Model, effort and permissions">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock Name="InlineModel" Classes="status" Text="{Binding ModelName}" TextTrimming="CharacterEllipsis" />
+                <StackPanel Name="InlineEffort">
+                  <TextBlock Classes="status muted" Text="{Binding EffortLabel}" IsVisible="{Binding HasEffortLevels}" />
+                </StackPanel>
+                <c:Icon Size="11" Data="{StaticResource IconChevronDown}" />
+              </StackPanel>
+            </Button>
             <!-- A suggested prompt is showing as ghost text: how to take it. -->
             <Border Classes="keyhint" IsVisible="{Binding HasSuggestion}" VerticalAlignment="Center" Height="20" Padding="6,0" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" ToolTip.Tip="Tab, → or a right-click puts the suggestion in; Esc dismisses it">
               <TextBlock Text="Tab" Classes="muted" FontSize="{DynamicResource UiFontSizeTiny}" VerticalAlignment="Center" />
@@ -2208,7 +2304,6 @@
                     Width="NaN"
                     MinWidth="28"
                     Command="{Binding SendCommand}"
-                    IsVisible="{Binding ShowSendButton}"
                     ToolTip.Tip="{Binding SendToolTip}">
               <StackPanel Orientation="Horizontal">
                 <Border Name="SendInstantlyLabel" Width="0" Opacity="0" ClipToBounds="True">
@@ -2240,7 +2335,6 @@
     <Grid Grid.Row="3"
           Name="StatusRow"
           Height="44"
-          MaxWidth="{DynamicResource ColumnMaxWidth}"
           Margin="32,0"
           ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
 
@@ -2252,7 +2346,7 @@
               ToolTip.Tip="{Binding FolderToolTip}">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <c:Icon Size="13" Data="{StaticResource IconFolder}" />
-          <TextBlock Classes="status" Text="{Binding FolderName}" VerticalAlignment="Center" />
+          <TextBlock Name="FolderLabel" Classes="status" TextTrimming="CharacterEllipsis" Text="{Binding FolderName}" VerticalAlignment="Center" />
         </StackPanel>
         <FlyoutBase.AttachedFlyout>
           <Flyout Placement="TopEdgeAlignedLeft" FlyoutPresenterClasses="menu">
@@ -2333,7 +2427,7 @@
                 ToolTip.Tip="{Binding GitChipToolTip}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <c:Icon Size="13" Data="{StaticResource IconGitBranch}" />
-            <TextBlock Classes="status branchtext" Text="{Binding GitChipText}" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock Name="BranchLabel" Classes="status branchtext" Text="{Binding GitChipText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             <!-- Unpushed commits: "| ↑ N", the count bold white; its tooltip shows at once. -->
             <StackPanel Classes="ahead" Classes.on="{Binding HasGitAhead}" IsVisible="{Binding HasGitAhead}"
                         Orientation="Horizontal" Spacing="3" Background="Transparent"
@@ -2488,7 +2582,7 @@
           </Button.Flyout>
         </Button>
 
-        <ItemsControl ItemsSource="{Binding ChipModelOptions}">
+        <ItemsControl ItemsSource="{Binding ChipModelOptions}" IsVisible="{DynamicResource ClassicStyle}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <StackPanel Orientation="Horizontal" />
@@ -2518,13 +2612,13 @@
                         Value="{Binding EffortPosition}"
                         TrackBrush="{DynamicResource BarTrackBrush}"
                         FillBrush="{DynamicResource AccentBrush}"
-                        KnobBrush="White"
+                        KnobBrush="{DynamicResource AccentKnobBrush}"
                         VerticalAlignment="Center" />
           <!-- Fixed width (fits "Extra high"), so the row doesn't shift while dragging. -->
           <TextBlock Text="{Binding EffortLabel}" Classes="status muted effortlabel" Width="72" VerticalAlignment="Center" />
         </StackPanel>
 
-        <Button Name="ModelChip" Theme="{StaticResource ChipButton}" ToolTip.Tip="All models and fast mode">
+        <Button Name="ModelChip" IsVisible="{DynamicResource ClassicStyle}" Theme="{StaticResource ChipButton}" ToolTip.Tip="All models and fast mode">
           <c:Icon Size="12" Data="{StaticResource IconChevronDown}" />
           <Button.Flyout>
             <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="menu">
@@ -2591,7 +2685,16 @@
                   </StackPanel>
                 </ScrollViewer>
                 <!-- The compact picker has no slider on the status row; it is here instead. -->
-                <StackPanel IsVisible="{Binding ShowMenuEffort}">
+                <StackPanel>
+                  <StackPanel.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="HasEffortLevels" />
+                      <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                        <Binding Path="ShowMenuEffort" />
+                        <Binding ElementName="ChatModel" Path="IsVisible" />
+                      </MultiBinding>
+                    </MultiBinding>
+                  </StackPanel.IsVisible>
                   <Border Classes="rule" />
                   <TextBlock Text="Effort" Classes="menuheader" />
                   <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,2,8,4">
@@ -2603,7 +2706,7 @@
                                   Value="{Binding EffortPosition}"
                                   TrackBrush="{DynamicResource BarTrackBrush}"
                                   FillBrush="{DynamicResource AccentBrush}"
-                                  KnobBrush="White"
+                                  KnobBrush="{DynamicResource AccentKnobBrush}"
                                   VerticalAlignment="Center" />
                     <TextBlock Text="{Binding EffortLabel}" Classes="status muted" VerticalAlignment="Center" />
                   </StackPanel>
@@ -2778,13 +2881,13 @@
     <!-- The whip (an easter egg, a setting, off by default): hangs in the left margin, over everything but takes the mouse
          only where it hangs. Dragged off its peg and cracked, it tells the agent to work faster. -->
     <c:Whip Name="Whip"
-            Grid.RowSpan="4"
+            Grid.RowSpan="5"
             ClipToBounds="True"
             IsShown="{Binding ShowWhip}"
             Foreground="{DynamicResource TextPrimaryBrush}" />
 
     <!-- A subagent's conversation (from the side panel), over the transcript and composer. Esc or ← goes back. -->
-    <Border Grid.RowSpan="4"
+    <Border Grid.RowSpan="5"
             Classes="subagent"
             Classes.open="{Binding HasOpenSubagent}"
             Background="{DynamicResource BgMainBrush}">
@@ -2884,7 +2987,7 @@
     </Border>
 
     <!-- Files dragged over the session: a dashed frame says they can be dropped anywhere on it. -->
-    <Panel Name="DropOverlay" Grid.RowSpan="4" IsHitTestVisible="False">
+    <Panel Name="DropOverlay" Grid.RowSpan="5" IsHitTestVisible="False">
       <Border Background="{DynamicResource BgMainBrush}" Opacity="0.94" CornerRadius="0,8,0,0" />
       <Rectangle Margin="14"
                  RadiusX="10" RadiusY="10"
@@ -2901,7 +3004,7 @@
 
     <!-- A sent document (Markdown or plain text), read natively inside Nomad. Esc or the back button closes it. -->
     <Border Name="DocumentPreview"
-            Grid.RowSpan="4"
+            Grid.RowSpan="5"
             Classes="docpreview"
             Background="{DynamicResource BgMainBrush}">
       <Border.Styles>
@@ -2964,7 +3067,7 @@
     </Border>
 
     <!-- An image, big: from a composer thumbnail or a sent prompt. A click or Esc closes it; ← → step through. -->
-    <Panel Name="ImagePreview" Grid.RowSpan="4" Background="Transparent" PointerPressed="OnImagePreviewPressed">
+    <Panel Name="ImagePreview" Grid.RowSpan="5" Background="Transparent" PointerPressed="OnImagePreviewPressed">
       <!-- The dimmed backdrop, its upper right corner rounded where it meets the title bar. -->
       <Border Background="#D90A0A0A" CornerRadius="0,8,0,0" />
       <StackPanel Classes="frame" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" Margin="48">
@@ -2986,5 +3089,5 @@
         </StackPanel>
       </StackPanel>
     </Panel>
-  </Grid>
+  </c:SessionLayout>
 </UserControl>

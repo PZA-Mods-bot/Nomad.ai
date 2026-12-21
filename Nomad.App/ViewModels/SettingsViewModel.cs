@@ -59,6 +59,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         InterfaceTextSize = s.InterfaceTextSize;
         TranscriptWidth = s.TranscriptWidth;
         Theme = s.Theme;
+        ChatStyle = s.ChatStyle;
+        ChatAccent = new ThemeColorRow(new ThemeToken("Accent", "Chat", "Accent"), Colors.White, s.ChatAccent, ChangeChatAccent);
         AgentAccounts =
         [
             new(
@@ -256,6 +258,45 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         return _agentsAuthTask ??= Task.WhenAll(AgentAccounts.Select(a => a.RefreshStatusAsync()));
     }
+
+    #region Chat style
+
+    /// <summary>
+    /// Whether the dark Chat layout replaces the Classic theme.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ClassicStyle))]
+    public partial bool ChatStyle { get; set; }
+
+    /// <summary>
+    /// The Classic side of the style selector.
+    /// </summary>
+    public bool ClassicStyle
+    {
+        get => !ChatStyle;
+        set => SetIf(value, () => ChatStyle = false);
+    }
+
+    /// <summary>
+    /// Shared color picker and reset state for Chat.
+    /// </summary>
+    public ThemeColorRow ChatAccent { get; }
+
+    /// <summary>
+    /// Switch the layout and palette together.
+    /// </summary>
+    partial void OnChatStyleChanged(bool value)
+    {
+        Apply(s => s.ChatStyle = value, appearance: true);
+        if (_loaded) RefreshThemeColors();
+    }
+
+    /// <summary>
+    /// Save the accent separately so Classic presets remain intact.
+    /// </summary>
+    private void ChangeChatAccent(ThemeColorRow row) => Apply(s => s.ChatAccent = row.Override, appearance: true);
+
+    #endregion
 
     // ------------------------------------------------------------------ General › Appearance
 
@@ -1614,7 +1655,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 _restyleQueued = false;
-                if (_theme is not null && SelectedColorTheme is { IsBuiltIn: false } choice)
+                if (!ChatStyle && _theme is not null && SelectedColorTheme is { IsBuiltIn: false } choice)
                 {
                     Themes.Apply(choice.Id, _theme);
                     App.RestyleMarkdown();

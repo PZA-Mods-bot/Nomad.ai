@@ -7,8 +7,8 @@ using Avalonia.Media;
 namespace Nomad.App.Controls;
 
 /// <summary>
-/// A filled bar slider (the status-row effort control): a rounded track filled up to the value, no
-/// thumb. Press or drag anywhere to set the value; it follows the pointer freely and raises
+/// A rounded track filled up to the value, with an optional thumb.
+/// Press or drag anywhere to set the value; it follows the pointer freely and raises
 /// <see cref="Released"/> when let go. Changes made while not dragging (a snap, a new session)
 /// glide to the new value.
 /// </summary>
@@ -31,6 +31,12 @@ public sealed class FillSlider : Control
 
     public static readonly StyledProperty<IBrush?> KnobBrushProperty =
         AvaloniaProperty.Register<FillSlider, IBrush?>(nameof(KnobBrush));
+
+    /// <summary>
+    /// Use the Chat effort control's round stops and slightly oversized thumb.
+    /// </summary>
+    public static readonly StyledProperty<bool> RoundStopsProperty =
+        AvaloniaProperty.Register<FillSlider, bool>(nameof(RoundStops));
 
     /// <summary>Tick marks at each whole level, which also become magnetic (none when null).</summary>
     public static readonly StyledProperty<IBrush?> TickBrushProperty =
@@ -60,7 +66,8 @@ public sealed class FillSlider : Control
 
     static FillSlider()
     {
-        AffectsRender<FillSlider>(MaximumProperty, PaceValueProperty, PaceBrushProperty, TrackBrushProperty, FillBrushProperty, KnobBrushProperty, TickBrushProperty, ThicknessProperty);
+        AffectsRender<FillSlider>(MaximumProperty, PaceValueProperty, PaceBrushProperty, TrackBrushProperty, FillBrushProperty, KnobBrushProperty,
+            TickBrushProperty, ThicknessProperty, RoundStopsProperty);
         FocusableProperty.OverrideDefaultValue<FillSlider>(false);
         CursorProperty.OverrideDefaultValue<FillSlider>(new Cursor(StandardCursorType.Hand));
     }
@@ -93,6 +100,15 @@ public sealed class FillSlider : Control
     {
         get => GetValue(FillBrushProperty);
         set => SetValue(FillBrushProperty, value);
+    }
+
+    /// <summary>
+    /// Draw dots at the snap positions and a thumb extending beyond the track.
+    /// </summary>
+    public bool RoundStops
+    {
+        get => GetValue(RoundStopsProperty);
+        set => SetValue(RoundStopsProperty, value);
     }
 
     public IBrush? TickBrush
@@ -206,13 +222,20 @@ public sealed class FillSlider : Control
         }
     }
 
-    /// <summary>The pill: <see cref="Thickness"/> tall, centred in a taller hit area.</summary>
+    /// <summary>
+    /// Extra room on each end for the Chat thumb overhanging the pill.
+    /// </summary>
+    private double Overhang => RoundStops ? 2 : 0;
+
+    /// <summary>
+    /// Center the track in the larger pointer target.
+    /// </summary>
     private Rect Track
     {
         get
         {
             var height = Math.Min(Bounds.Height, Thickness);
-            return new Rect(0, (Bounds.Height - height) / 2, Bounds.Width, height);
+            return new Rect(Overhang, (Bounds.Height - height) / 2, Math.Max(0, Bounds.Width - 2 * Overhang), height);
         }
     }
 
@@ -224,7 +247,7 @@ public sealed class FillSlider : Control
     {
         var r = Track.Height / 2;
         var fraction = Maximum > 0 ? Math.Clamp(value / Maximum, 0, 1) : 0;
-        return r + fraction * Math.Max(0, Track.Width - 2 * r);
+        return Track.X + r + fraction * Math.Max(0, Track.Width - 2 * r);
     }
 
     private void SetFromPointer(PointerEventArgs e)
@@ -237,7 +260,7 @@ public sealed class FillSlider : Control
         }
 
         var x = e.GetPosition(this).X;
-        var value = Math.Clamp((x - r) / span, 0, 1) * Maximum;
+        var value = Math.Clamp((x - Track.X - r) / span, 0, 1) * Maximum;
 
         // Magnetic stops: near a whole level, the value sticks to it.
         if (TickBrush is not null)
@@ -252,9 +275,27 @@ public sealed class FillSlider : Control
         Value = value;
     }
 
+    /// <summary>
+    /// Draw the bar, level markers and optional thumb at the interpolated position.
+    /// </summary>
     public override void Render(DrawingContext context)
     {
         var bounds = Track;
+        var x = XOf(_shown);
+        DrawBar(context, bounds, x);
+        DrawStops(context, bounds.Center.Y);
+
+        if (KnobBrush is not { } knob) return;
+
+        var radius = bounds.Height / 2 + (RoundStops ? Overhang : -1.5);
+        context.DrawEllipse(knob, null, new Point(x, bounds.Center.Y), radius, radius);
+    }
+
+    /// <summary>
+    /// Draw the filled track and the optional usage pace indicator.
+    /// </summary>
+    private void DrawBar(DrawingContext context, Rect bounds, double x)
+    {
         var radius = bounds.Height / 2;
         if (TrackBrush is { } track)
         {
@@ -265,14 +306,13 @@ public sealed class FillSlider : Control
         var paceX = hasPace ? XOf(PaceValue) : 0;
         if (hasPace)
         {
-            context.DrawRectangle(PaceBrush, null, bounds.WithWidth(paceX + radius), radius, radius);
+            context.DrawRectangle(PaceBrush, null, bounds.WithWidth(paceX - bounds.X + radius), radius, radius);
         }
 
-        // The fill always covers the knob, so the lowest level still shows as filled.
-        var x = XOf(_shown);
+        // The filled pill ends at the thumb center plus one track radius.
         if (FillBrush is { } brush)
         {
-            context.DrawRectangle(brush, null, bounds.WithWidth(x + radius), radius, radius);
+            context.DrawRectangle(brush, null, bounds.WithWidth(x - bounds.X + radius), radius, radius);
         }
 
         // Pace under the fill: a thin gap in it, the track's colour.
@@ -280,22 +320,20 @@ public sealed class FillSlider : Control
         {
             context.FillRectangle(gap, new Rect(Math.Round(paceX + radius) - 1, bounds.Y, 1.5, bounds.Height));
         }
+    }
 
-        // Small columns at each whole level: where the value snaps to.
-        if (TickBrush is { } tick && Maximum >= 1)
-        {
-            for (var level = 0; level <= (int)Maximum; level++)
-            {
-                var tx = Math.Round(XOf(level)) - 1;
-                context.FillRectangle(tick, new Rect(tx, bounds.Center.Y - 1.5, 2, 3));
-            }
-        }
+    /// <summary>
+    /// Keep each mark centered on its magnetic level.
+    /// </summary>
+    private void DrawStops(DrawingContext context, double y)
+    {
+        if (TickBrush is not { } tick || Maximum < 1) return;
 
-        // The knob: a circle at the current position.
-        if (KnobBrush is { } knob)
+        for (var level = 0; level <= (int)Maximum; level++)
         {
-            var knobRadius = radius - 1.5;
-            context.DrawEllipse(knob, null, new Point(x, bounds.Center.Y), knobRadius, knobRadius);
+            var x = Math.Round(XOf(level));
+            if (RoundStops) context.DrawEllipse(tick, null, new Point(x, y), 1.75, 1.75);
+            else context.FillRectangle(tick, new Rect(x - 1, y - 1.5, 2, 3));
         }
     }
 }

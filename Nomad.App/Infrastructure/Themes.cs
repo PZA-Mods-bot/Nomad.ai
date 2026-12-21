@@ -198,7 +198,7 @@ public static class Themes
         {
             Dark = new()
             {
-                ["BgSidebar"] = "#171717",
+                ["BgSidebar"] = "#1C1C1C",
                 ["BgMain"] = "#181818",
                 ["BgRaised"] = "#242424",
                 ["BgInput"] = "#232323",

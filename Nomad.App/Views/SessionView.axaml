@@ -664,15 +664,27 @@
     </Style>
     <Style Selector="c|FillSlider#EffortSlider">
       <Setter Property="Width" Value="168" />
+      <Setter Property="Thickness" Value="16" />
+      <Setter Property="TickBrush" Value="{DynamicResource SliderTickBrush}" />
+      <Setter Property="TrackBrush" Value="{DynamicResource BarTrackBrush}" />
+      <Setter Property="FillBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="KnobBrush" Value="{DynamicResource AccentKnobBrush}" />
     </Style>
     <Style Selector="c|SessionLayout.chat c|FillSlider#EffortSlider">
-      <Setter Property="Width" Value="140" />
+      <Setter Property="Thickness" Value="18" />
+      <Setter Property="RoundStops" Value="True" />
+      <Setter Property="TickBrush" Value="#55FFFFFF" />
+      <Setter Property="TrackBrush" Value="#404040" />
+      <Setter Property="FillBrush" Value="#0888F7" />
+      <Setter Property="KnobBrush" Value="White" />
     </Style>
     <Style Selector="c|SessionLayout.chat.mini c|FillSlider#EffortSlider">
       <Setter Property="Width" Value="108" />
     </Style>
     <Style Selector="c|SessionLayout.chat TextBlock.effortlabel">
       <Setter Property="IsVisible" Value="True" />
+      <Setter Property="Foreground" Value="#8DCBFF" />
+      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="StackPanel.chatpicker Button.modelrow">
       <Setter Property="MinHeight" Value="32" />
@@ -2657,13 +2669,8 @@
         <StackPanel Orientation="Horizontal" Spacing="8" Classes="effortstrip" Classes.none="{Binding !HasEffortLevels}" ToolTip.Tip="{Binding EffortToolTip}">
           <c:FillSlider Name="EffortSlider"
                         Height="24"
-                        Thickness="16"
-                        TickBrush="{DynamicResource SliderTickBrush}"
                         Maximum="{Binding EffortMaximum}"
                         Value="{Binding EffortPosition}"
-                        TrackBrush="{DynamicResource BarTrackBrush}"
-                        FillBrush="{DynamicResource AccentBrush}"
-                        KnobBrush="{DynamicResource AccentKnobBrush}"
                         VerticalAlignment="Center" />
           <!-- Fixed width (fits "Extra high"), so the row doesn't shift while dragging. -->
           <TextBlock Text="{Binding EffortLabel}" Classes="status muted effortlabel" Width="72" VerticalAlignment="Center" />

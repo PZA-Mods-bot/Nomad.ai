@@ -188,6 +188,26 @@
     </Style>
   </ControlTheme>
 
+  <ControlTheme x:Key="TrayMenuItem" TargetType="MenuItem" BasedOn="{StaticResource ContextMenuItem}">
+    <Setter Property="Foreground" Value="#F5F5F5" />
+    <Setter Property="Padding" Value="32,0,8,0" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.12" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+    <Style Selector="^:pointerover, ^:selected">
+      <Setter Property="Background" Value="#393939" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Foreground" Value="#939393" />
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </ControlTheme>
+
   <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu">
     <Setter Property="Background" Value="{DynamicResource BgMenuBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />

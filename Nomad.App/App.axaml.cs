@@ -17,6 +17,12 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
 
+        // Windows presents the tray's native items in a separate popup, outside the main window's styles.
+        ItemsControl.ItemsSourceProperty.Changed.AddClassHandler<MenuFlyoutPresenter>((presenter, _) =>
+        {
+            presenter.Classes.Set("tray", presenter.ItemsSource is IEnumerable<NativeMenuItemBase>);
+        });
+
         // Tooltips sit just above their control (not at the pointer, where they would cover the next chip over).
         // Set as each one opens, unless the control chose a placement itself.
         ToolTip.ToolTipOpeningEvent.AddClassHandler<Control>((control, _) =>

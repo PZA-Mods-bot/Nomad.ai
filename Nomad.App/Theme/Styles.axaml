@@ -120,6 +120,29 @@
   </Style>
 
   <!-- Popup menus -->
+  <Style Selector="MenuFlyoutPresenter.tray">
+    <Setter Property="FontFamily" Value="Segoe UI" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinWidth" Value="210" />
+    <Setter Property="ItemContainerTheme" Value="{StaticResource TrayMenuItem}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="#2B2B2B" BorderBrush="#414141" BorderThickness="1" CornerRadius="5" Padding="4,2" ClipToBounds="True">
+          <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="MenuFlyoutPresenter.tray Separator">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="MinHeight" Value="1" />
+    <Setter Property="Margin" Value="4,4" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="#414141" />
+      </ControlTemplate>
+    </Setter>
+  </Style>
   <Style Selector="ComboBox:not(:editable)">
     <Setter Property="ItemContainerTheme" Value="{StaticResource ChoiceRow}" />
     <Setter Property="CornerRadius" Value="20" />

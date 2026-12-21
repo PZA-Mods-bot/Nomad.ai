@@ -1340,25 +1340,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        var open = new NativeMenuItem("Open Nomad.ai");
-        open.Click += (_, _) => ShowFromTray();
-        var exit = new NativeMenuItem("Exit");
-        exit.Click += (_, _) => Exit();
-
-        var menu = new NativeMenu { Items = { open, new NativeMenuItemSeparator(), exit } };
-        if (_vm.IsDaemonMode)
-        {
-            var quitAll = new NativeMenuItem("Quit Nomad and stop all chats");
-            quitAll.Click += (_, _) => ExitAndStopAll();
-            menu.Items.Add(quitAll);
-        }
-
         _tray = new TrayIcon
         {
             Icon = Icon,
             ToolTipText = "Nomad.ai",
             IsVisible = _vm.Settings.CloseToTray,
-            Menu = menu,
+            Menu = CreateTrayMenu(),
         };
         _tray.Clicked += (_, _) => ShowFromTray();
         TrayIcon.SetIcons(app, [_tray]);
@@ -1370,6 +1357,45 @@ public partial class MainWindow : Window
                 ShowFromTray(); // Never leave a hidden window without its icon.
             }
         };
+    }
+
+    /// <summary>
+    /// Keep window and update actions together, with quitting in a separate group.
+    /// </summary>
+    private NativeMenu CreateTrayMenu()
+    {
+        var menu = new NativeMenu();
+        menu.Items.Add(new NativeMenuItem("Nomad.ai") { IsEnabled = false });
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(TrayAction("Open Nomad.ai", ShowFromTray));
+        menu.Items.Add(TrayAction("Check for Updates…", CheckUpdatesFromTray));
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(TrayAction("Quit Nomad.ai", Exit));
+        if (_vm.IsDaemonMode) menu.Items.Add(TrayAction("Quit Nomad and stop all chats", ExitAndStopAll));
+
+        return menu;
+    }
+
+    /// <summary>
+    /// Connect a native tray command to its window action.
+    /// </summary>
+    private static NativeMenuItem TrayAction(string label, Action action)
+    {
+        var item = new NativeMenuItem(label);
+        item.Click += (_, _) => action();
+        return item;
+    }
+
+    /// <summary>
+    /// Show progress and the result in Settings. Installing an available update remains a separate action.
+    /// </summary>
+    private void CheckUpdatesFromTray()
+    {
+        ShowFromTray();
+        _vm.OpenSettings();
+        if (_vm.SettingsPage is { } page) page.Page = SettingsPageKind.Updates;
+
+        _ = _vm.Updates.CheckAsync(automatic: false);
     }
 
     /// <summary>Nomad.ai was launched again: this window shows, restored and in front (on a notification's session).</summary>

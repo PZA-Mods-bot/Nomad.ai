@@ -27,7 +27,7 @@ public sealed class Maintenance(IServiceScopeFactory scopes, HubOptions options,
                     lastBackup = today;
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 log.LogWarning(ex, "Maintenance failed");
             }

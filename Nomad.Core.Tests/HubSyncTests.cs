@@ -1,4 +1,8 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
 using Nomad.Core.Hub;
+using Nomad.Hub.Contracts;
 
 namespace Nomad.Core.Tests;
 
@@ -72,5 +76,113 @@ public sealed class HubSyncTests
         {
             File.Delete(file);
         }
+    }
+
+    [Fact]
+    public async Task LoopSurvivesStartupInfoTimeoutAndSyncsWhenHubReturns()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "nomad-hubsync-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var statePath = Path.Combine(dir, "hub-sync.json");
+        var deviceId = Guid.NewGuid();
+        var infoAttempts = 0;
+
+        using var handler = new StubHubHandler(req =>
+        {
+            var path = req.RequestUri?.AbsolutePath ?? "";
+            if (path.EndsWith("/api/info", StringComparison.Ordinal))
+            {
+                if (Interlocked.Increment(ref infoAttempts) == 1)
+                {
+                    // Mimics SocketsHttpHandler.ConnectTimeout: TaskCanceledException whose token is NOT the caller's ct.
+                    throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.");
+                }
+
+                return JsonResponse(JsonSerializer.Serialize(new HubInfo("4.3.0", deviceId, "TEST-PC", true), HubJson.Default.HubInfo));
+            }
+
+            if (path.EndsWith("/api/changes", StringComparison.Ordinal))
+            {
+                return JsonResponse(JsonSerializer.Serialize(new ChangesDto(1, [], []), HubJson.Default.ChangesDto));
+            }
+
+            if (path.EndsWith("/api/leases", StringComparison.Ordinal))
+            {
+                return JsonResponse("[]");
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        var client = new HubClient(new Uri("http://127.0.0.1:1/"), "test-secret", handler);
+        await using var sync = new HubSync(client, [], statePath, (_, _) => false);
+
+        var unreachable = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var synced = new TaskCompletionSource<SyncProgress>(TaskCreationOptions.RunContinuationsAsynchronously);
+        sync.Status += s =>
+        {
+            if (s.StartsWith("Hub unreachable:", StringComparison.Ordinal))
+            {
+                unreachable.TrySetResult(s);
+            }
+        };
+        sync.ProgressChanged += p =>
+        {
+            if (!p.IsSyncing && p.Phase == "Up to date")
+            {
+                synced.TrySetResult(p);
+            }
+        };
+
+        try
+        {
+            sync.Start();
+            await unreachable.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var progress = await synced.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("Up to date", progress.Phase);
+            Assert.Equal(deviceId, sync.DeviceId);
+            Assert.True(infoAttempts >= 2);
+        }
+        finally
+        {
+            await sync.DisposeAsync();
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task SyncNowReportsFailureOnHttpTimeout()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "nomad-hubsync-timeout-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var statePath = Path.Combine(dir, "hub-sync.json");
+
+        using var handler = new StubHubHandler(_ =>
+            throw new TaskCanceledException("Simulated ConnectTimeout"));
+
+        var client = new HubClient(new Uri("http://127.0.0.1:1/"), "test-secret", handler);
+        await using var sync = new HubSync(client, [], statePath, (_, _) => false);
+
+        try
+        {
+            await Assert.ThrowsAsync<TaskCanceledException>(() => sync.SyncNowAsync(CancellationToken.None));
+            Assert.False(sync.CurrentProgress.IsSyncing);
+            Assert.Equal("Sync failed", sync.CurrentProgress.Phase);
+            Assert.Contains("Simulated ConnectTimeout", sync.CurrentProgress.Error);
+        }
+        finally
+        {
+            await sync.DisposeAsync();
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static HttpResponseMessage JsonResponse(string json) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private sealed class StubHubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond(request));
     }
 }

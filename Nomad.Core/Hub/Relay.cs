@@ -568,7 +568,7 @@ public sealed class RelayPublisher : IAsyncDisposable
                 await PublishBatchAsync(id, []).ConfigureAwait(false);
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !_stop.IsCancellationRequested)
         {
             // The hub went away mid-turn: these are lost to viewers, the transcript isn't.
         }

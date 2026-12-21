@@ -23,8 +23,12 @@ public sealed class HubClient : IAsyncDisposable
 {
     private readonly HttpClient _http;
     private readonly string _secret;
+    private readonly Lock _connectionLock = new();
+    private readonly SemaphoreSlim _startGate = new(1, 1);
     private HubConnection? _connection;
     private CancellationTokenSource? _reconnect;
+    private bool _disposed;
+    private int _reconnecting;
 
     public HubClient(Uri baseUrl, string secret, HttpMessageHandler? handler = null)
     {
@@ -96,11 +100,54 @@ public sealed class HubClient : IAsyncDisposable
 
     public async Task ConnectAsync(CancellationToken ct = default)
     {
-        if (_connection is not null)
+        await _startGate.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            return;
+            await StartInitialLockedAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _startGate.Release();
+        }
+    }
+
+    private async Task StartInitialLockedAsync(CancellationToken ct)
+    {
+        HubConnection connection;
+        lock (_connectionLock)
+        {
+            if (_disposed || _connection is not null)
+            {
+                return;
+            }
+
+            connection = BuildConnection();
+            _connection = connection;
+            _reconnect = new CancellationTokenSource();
         }
 
+        try
+        {
+            await connection.StartAsync(ct).ConfigureAwait(false);
+            ConnectionChanged?.Invoke(true);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && !IsDisposed())
+        {
+            ConnectFailed?.Invoke(ex);
+            StartReconnecting();
+        }
+    }
+
+    private bool IsDisposed()
+    {
+        lock (_connectionLock)
+        {
+            return _disposed;
+        }
+    }
+
+    private HubConnection BuildConnection()
+    {
         var connection = new HubConnectionBuilder()
             .WithUrl(new Uri(BaseUrl, HubNames.HubPath.TrimStart('/')), o => o.AccessTokenProvider = () => Task.FromResult<string?>(_secret))
             .AddJsonProtocol(o => o.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, HubJson.Default))
@@ -136,18 +183,7 @@ public sealed class HubClient : IAsyncDisposable
 
             return Task.CompletedTask;
         };
-        _connection = connection;
-        _reconnect = new CancellationTokenSource();
-        try
-        {
-            await connection.StartAsync(ct).ConfigureAwait(false);
-            ConnectionChanged?.Invoke(true);
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            ConnectFailed?.Invoke(ex);
-            StartReconnecting();
-        }
+        return connection;
     }
 
     /// <summary>A connection attempt failed (the hub refused this device, say); it is tried again. Raised on any thread.</summary>
@@ -161,70 +197,126 @@ public sealed class HubClient : IAsyncDisposable
     /// </summary>
     public async Task ReconnectNowAsync(CancellationToken ct = default)
     {
-        if (_connection is not { } connection)
-        {
-            await ConnectAsync(ct).ConfigureAwait(false);
-            return;
-        }
-
-        if (connection.State is HubConnectionState.Connected or HubConnectionState.Connecting)
-        {
-            return;
-        }
-
-        _restarting = true;
+        await _startGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (connection.State == HubConnectionState.Reconnecting)
+            HubConnection? connection;
+            lock (_connectionLock)
             {
-                await connection.StopAsync(ct).ConfigureAwait(false);
+                if (_disposed)
+                {
+                    return;
+                }
+
+                connection = _connection;
             }
 
-            await connection.StartAsync(ct).ConfigureAwait(false);
-            ConnectionChanged?.Invoke(true);
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            ConnectFailed?.Invoke(ex);
-            StartReconnecting();
+            if (connection is null)
+            {
+                await StartInitialLockedAsync(ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (connection.State is HubConnectionState.Connected or HubConnectionState.Connecting)
+            {
+                return;
+            }
+
+            _restarting = true;
+            try
+            {
+                if (connection.State == HubConnectionState.Reconnecting)
+                {
+                    await connection.StopAsync(ct).ConfigureAwait(false);
+                }
+
+                await connection.StartAsync(ct).ConfigureAwait(false);
+                ConnectionChanged?.Invoke(true);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested && !IsDisposed())
+            {
+                ConnectFailed?.Invoke(ex);
+                StartReconnecting();
+            }
+            finally
+            {
+                _restarting = false;
+            }
         }
         finally
         {
-            _restarting = false;
+            _startGate.Release();
         }
     }
 
     private void StartReconnecting()
     {
-        if (_connection is not { } connection || _reconnect is not { IsCancellationRequested: false } stop)
+        HubConnection? connection;
+        CancellationTokenSource? stop;
+        lock (_connectionLock)
+        {
+            if (_disposed || _connection is null || _reconnect is not { IsCancellationRequested: false })
+            {
+                return;
+            }
+
+            connection = _connection;
+            stop = _reconnect;
+        }
+
+        if (Interlocked.CompareExchange(ref _reconnecting, 1, 0) != 0)
         {
             return;
         }
 
         _ = Task.Run(async () =>
         {
-            var delay = TimeSpan.FromSeconds(2);
-            while (!stop.IsCancellationRequested && connection.State == HubConnectionState.Disconnected)
+            try
             {
-                try
+                var delay = TimeSpan.FromSeconds(2);
+                while (!stop.IsCancellationRequested && connection.State == HubConnectionState.Disconnected)
                 {
-                    await Task.Delay(delay, stop.Token).ConfigureAwait(false);
-                    await connection.StartAsync(stop.Token).ConfigureAwait(false);
-                    ConnectionChanged?.Invoke(true);
-                    return;
-                }
-                catch (OperationCanceledException) when (stop.IsCancellationRequested)
-                {
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    if (connection.State == HubConnectionState.Disconnected)
+                    try
                     {
-                        ConnectFailed?.Invoke(ex);
-                    }
+                        await Task.Delay(delay, stop.Token).ConfigureAwait(false);
+                        await _startGate.WaitAsync(stop.Token).ConfigureAwait(false);
+                        try
+                        {
+                            if (IsDisposed() || stop.IsCancellationRequested || connection.State != HubConnectionState.Disconnected)
+                            {
+                                return;
+                            }
 
-                    delay = TimeSpan.FromSeconds(Math.Min(60, delay.TotalSeconds * 2));
+                            await connection.StartAsync(stop.Token).ConfigureAwait(false);
+                            ConnectionChanged?.Invoke(true);
+                            return;
+                        }
+                        finally
+                        {
+                            _startGate.Release();
+                        }
+                    }
+                    catch (OperationCanceledException) when (stop.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception ex) when (!IsDisposed())
+                    {
+                        if (connection.State == HubConnectionState.Disconnected)
+                        {
+                            ConnectFailed?.Invoke(ex);
+                        }
+
+                        delay = TimeSpan.FromSeconds(Math.Min(60, delay.TotalSeconds * 2));
+                    }
+                }
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _reconnecting, 0);
+                if (!stop.IsCancellationRequested && !IsDisposed() && connection.State == HubConnectionState.Disconnected)
+                {
+                    StartReconnecting();
                 }
             }
         });
@@ -678,10 +770,23 @@ public sealed class HubClient : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        _reconnect?.Cancel();
-        if (_connection is not null)
+        HubConnection? connection;
+        CancellationTokenSource? reconnect;
+        lock (_connectionLock)
         {
-            await _connection.DisposeAsync().ConfigureAwait(false);
+            _disposed = true;
+            connection = _connection;
+            reconnect = _reconnect;
+        }
+
+        if (reconnect is not null)
+        {
+            await reconnect.CancelAsync().ConfigureAwait(false);
+        }
+
+        if (connection is not null)
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
         }
 
         _http.Dispose();

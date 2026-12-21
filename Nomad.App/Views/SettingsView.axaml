@@ -21,6 +21,9 @@
   </UserControl.Resources>
 
   <UserControl.Styles>
+    <Style Selector="ScrollViewer#PageScroll /template/ ScrollBar:vertical">
+      <Setter Property="Margin" Value="0,9,0,9" />
+    </Style>
     <Style Selector="TextBlock.pagetitle">
       <Setter Property="FontSize" Value="{DynamicResource UiFontSizeTitle}" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -264,7 +267,8 @@
     <Grid ColumnDefinitions="211,*">
 
       <!-- Navigation -->
-      <Border Background="{DynamicResource BgMainBrush}" BorderBrush="{DynamicResource BorderCardBrush}" BorderThickness="0,0,1,0">
+      <Border Background="{DynamicResource BgMainBrush}" BorderBrush="{DynamicResource BorderCardBrush}" BorderThickness="0,0,1,0"
+              CornerRadius="11,0,0,11">
         <StackPanel Margin="12,0" Spacing="1">
           <TextBlock Text="Settings" Classes="section" FontSize="{DynamicResource UiFontSizeSmall}" Margin="8,30,0,10" />
           <Border Classes="searchframe" Height="30" CornerRadius="8" Margin="0,0,0,8" BorderThickness="1"

@@ -28,6 +28,17 @@ public sealed partial class NomadSettings
     public bool ChatStyle { get; set; }
 
     /// <summary>
+    /// Use the Classic dark surfaces inside the Chat layout.
+    /// </summary>
+    public bool ChatDarker { get; set; }
+
+    /// <summary>
+    /// Chat omits the default agent's logo. Classic uses the separately chosen main agent.
+    /// </summary>
+    [JsonIgnore]
+    public string? HiddenSidebarAgent => ChatStyle ? Agents.AgentBackends.Normalize(DefaultBackend) : MainBackend;
+
+    /// <summary>
     /// The Chat accent in hexadecimal. Null restores the default accent.
     /// </summary>
     public string? ChatAccent { get; set; }

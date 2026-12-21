@@ -45,6 +45,22 @@ public static class GitInfo
         }
     }
 
+    /// <summary>
+    /// Resolve the main repository and the current linked checkout, including sessions started inside a subdirectory.
+    /// </summary>
+    public static async Task<(string? Repository, string? Worktree)> CheckoutNamesAsync(string folder)
+    {
+        var result = await RunAsync(folder, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--absolute-git-dir");
+        if (result?.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is not [var root, var common, var git])
+            return default;
+
+        var checkout = Path.GetFileName(root);
+        if (common == git) return (checkout, null);
+
+        var owner = Path.GetFileName(Path.GetDirectoryName(common));
+        return (owner, checkout);
+    }
+
     private static async Task<GitStatus?> ReadAsync(string folder, int commits)
     {
         if (!Directory.Exists(folder))

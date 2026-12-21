@@ -205,6 +205,7 @@ public partial class App : Application
             ApplyTextRendering(window, settings.ChatStyle);
 
         set("ClassicStyle", !settings.ChatStyle);
+        set("HeaderHeight", settings.ChatStyle ? 34d : 40d);
         set("WorkspaceCorner", new CornerRadius(settings.ChatStyle ? 14 : 0, 0, 0, 0));
         set("WorkspaceInnerCorner", new CornerRadius(settings.ChatStyle ? 13 : 0, 0, 0, 0));
         set("WorkspaceEdge", settings.ChatStyle ? new Thickness(1, 1, 0, 0) : default);
@@ -223,7 +224,7 @@ public partial class App : Application
         }
 
         themeChanged |= settings.ChatStyle
-            ? Infrastructure.Themes.UseChat(settings.ChatAccent)
+            ? Infrastructure.Themes.UseChat(settings.ChatAccent, settings.ChatDarker)
             : Infrastructure.Themes.Use(settings.ColorTheme);
 
         return themeChanged;

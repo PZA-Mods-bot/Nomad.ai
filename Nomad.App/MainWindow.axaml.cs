@@ -969,36 +969,25 @@ public partial class MainWindow : Window
     private (string? Text, Typeface Typeface, double FontSize)? _titleMeasure;
     private double _titleTextWidth;
     private double? _viewSwitchLeft;
+
+    /// <summary>
+    /// Target inset, independent of the switch's animated margin.
+    /// </summary>
+    private double _viewSwitchTop;
+
     private double _lastTitleWindowWidth = double.NaN;
 
     /// <summary>Keep the switch centered, moving only far enough to clear the title and Git status.</summary>
     private void UpdateTitleArea()
     {
+        var room = TitleBar.Bounds.Width - TitleButtons.Bounds.Width - (ViewSwitch.IsVisible ? ViewSwitch.Bounds.Width : 0);
+        TitleBar.Classes.Set("crowded", room < 650);
         var max = double.PositiveInfinity;
         if (ViewSwitch.IsVisible && ViewSwitch.Bounds.Width > 0
             && TitleBar.TranslatePoint(default, WindowContent) is { } titleAt
             && TitleButtons.TranslatePoint(default, WindowContent) is { } buttonsAt)
         {
-            // Measure the untrimmed title, independent of the space the switch currently leaves it. Using the
-            // constrained DesiredSize here would make a long title chase the moving switch.
-            var text = _vm.IsTitleRenaming ? TitleRenameBox.Text : SessionTitleText.Text;
-            var typeface = new Typeface(SessionTitleText.FontFamily, SessionTitleText.FontStyle,
-                SessionTitleText.FontWeight, SessionTitleText.FontStretch);
-            var measure = (text, typeface, SessionTitleText.FontSize);
-            if (_titleMeasure is not { } previous || !previous.Equals(measure))
-            {
-                using var layout = new TextLayout(text ?? "", typeface, SessionTitleText.FontSize, null);
-                _titleTextWidth = layout.WidthIncludingTrailingWhitespace;
-                _titleMeasure = measure;
-            }
-
-            var titleWidth = SessionTitleButton.IsVisible
-                ? Math.Min(SessionTitleButton.MaxWidth, Math.Max(_vm.IsTitleRenaming ? TitleRenameBox.MinWidth : 0,
-                    _titleTextWidth) + SessionTitleButton.Padding.Left + SessionTitleButton.Padding.Right)
-                : 0;
-            var naturalWidth = TitleNavigation.DesiredSize.Width + TitleContent.Margin.Left + TitleContent.Margin.Right
-                + titleWidth + TitleChipsWidth()
-                + (TitleContent.ColumnDefinitions.Count - 1) * TitleContent.ColumnSpacing;
+            var naturalWidth = NaturalTitleWidth();
             var windowWidth = WindowContent.Bounds.Width;
             var resizing = !double.IsNaN(_lastTitleWindowWidth) && Math.Abs(windowWidth - _lastTitleWindowWidth) > 0.5;
             _lastTitleWindowWidth = windowWidth;
@@ -1006,22 +995,7 @@ public partial class MainWindow : Window
             var rightmost = Math.Floor(buttonsAt.X - ViewSwitch.Bounds.Width - 12);
             var clearOfTitle = Math.Ceiling(titleAt.X + naturalWidth + 12);
             var left = Math.Max(0, Math.Min(rightmost, Math.Max(centered, clearOfTitle)));
-            var first = _viewSwitchLeft is null;
-            var immediate = first || resizing;
-            if (_viewSwitchLeft != left)
-            {
-                _viewSwitchLeft = left;
-                // A newly shown switch or a window resize moves immediately (avoiding a transition loop on every resize frame);
-                // title or chip changes at a steady window size still glide smoothly.
-                var transitions = ViewSwitch.Transitions;
-                if (immediate)
-                {
-                    ViewSwitch.Transitions = null;
-                }
-
-                ViewSwitch.Margin = new Thickness(left, 5, 0, 0);
-                ViewSwitch.Transitions = transitions;
-            }
+            var immediate = PositionViewSwitch(left, resizing);
 
             // Follow the animated position so the title and its metadata never run under the moving switch.
             var currentLeft = immediate ? left : ViewSwitch.Bounds.X;
@@ -1036,6 +1010,60 @@ public partial class MainWindow : Window
         {
             TitleArea.MaxWidth = max;
         }
+    }
+
+    /// <summary>
+    /// Measure the title and metadata before constraining the title to fit beside the switch.
+    /// </summary>
+    private double NaturalTitleWidth()
+    {
+        // Measure the untrimmed title, independent of the space the switch currently leaves it. Using the
+        // constrained DesiredSize here would make a long title chase the moving switch.
+        var text = _vm.IsTitleRenaming ? TitleRenameBox.Text : SessionTitleText.Text;
+        var typeface = new Typeface(SessionTitleText.FontFamily, SessionTitleText.FontStyle,
+            SessionTitleText.FontWeight, SessionTitleText.FontStretch);
+        var measure = (text, typeface, SessionTitleText.FontSize);
+        if (_titleMeasure is not { } previous || !previous.Equals(measure))
+        {
+            using var layout = new TextLayout(text ?? "", typeface, SessionTitleText.FontSize, null);
+            _titleTextWidth = layout.WidthIncludingTrailingWhitespace;
+            _titleMeasure = measure;
+        }
+
+        var titleWidth = SessionTitleButton.IsVisible
+            ? Math.Min(SessionTitleButton.MaxWidth, Math.Max(_vm.IsTitleRenaming ? TitleRenameBox.MinWidth : 0,
+                _titleTextWidth) + SessionTitleButton.Padding.Left + SessionTitleButton.Padding.Right)
+            : 0;
+        return TitleNavigation.DesiredSize.Width + TitleContent.Margin.Left + TitleContent.Margin.Right
+            + titleWidth + TitleChipsWidth()
+            + (TitleContent.ColumnDefinitions.Count - 1) * TitleContent.ColumnSpacing;
+    }
+
+    /// <summary>
+    /// Center the switch in the header and follow resizes immediately.
+    /// </summary>
+    private bool PositionViewSwitch(double left, bool resizing)
+    {
+        var first = _viewSwitchLeft is null;
+        var immediate = first || resizing;
+        var top = Math.Max(0, Math.Floor((TitleBar.Bounds.Height - ViewSwitch.Bounds.Height) / 2));
+        if (_viewSwitchLeft != left || _viewSwitchTop != top)
+        {
+            _viewSwitchLeft = left;
+            _viewSwitchTop = top;
+            // A newly shown switch or a window resize moves immediately (avoiding a transition loop on every resize frame);
+            // title or chip changes at a steady window size still glide smoothly.
+            var transitions = ViewSwitch.Transitions;
+            if (immediate)
+            {
+                ViewSwitch.Transitions = null;
+            }
+
+            ViewSwitch.Margin = new Thickness(left, top, 0, 0);
+            ViewSwitch.Transitions = transitions;
+        }
+
+        return immediate;
     }
 
     /// <summary>The visible title-row chips beside the title button; a loop, as this runs on every layout pass.</summary>

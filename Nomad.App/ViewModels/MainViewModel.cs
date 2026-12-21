@@ -109,7 +109,7 @@ public sealed partial class MainViewModel : ObservableObject
             Nomad.Core.Codex.CodexServer.RawLine = (line, outgoing) => File.AppendAllText(log, (outgoing ? "> " : "< ") + line + Environment.NewLine);
             Nomad.Core.Lsp.RoslynServer.RawMessage = (text, outgoing) => { lock (log) { File.AppendAllText(log, (outgoing ? "lsp> " : "lsp< ") + (text.Length > 600 ? text[..600] + "…" : text) + Environment.NewLine); } };
         }
-        SessionListItemViewModel.MainBackend = settings.MainBackend;
+        SessionListItemViewModel.MainBackend = settings.HiddenSidebarAgent;
 
         Current = new SessionViewModel(this, dev.Cwd ?? settings.LastFolder, dev.Backend is null ? null : AgentBackends.Normalize(dev.Backend));
         if (!dev.IsActive && !string.IsNullOrEmpty(settings.NewSessionDraft))
@@ -1804,7 +1804,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The main agent setting changed: the rows' logos follow.</summary>
     public void ApplyMainBackend()
     {
-        SessionListItemViewModel.MainBackend = Settings.MainBackend;
+        SessionListItemViewModel.MainBackend = Settings.HiddenSidebarAgent;
         foreach (var item in _all)
         {
             item.RefreshLogo();

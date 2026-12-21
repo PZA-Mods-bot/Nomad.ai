@@ -764,7 +764,7 @@
     </Style>
     <Style Selector="c|SessionLayout.chat Border#ComposerBar">
       <Setter Property="CornerRadius" Value="23" />
-      <Setter Property="Background" Value="#353535" />
+      <Setter Property="Background" Value="{DynamicResource ChatComposerBrush}" />
     </Style>
     <Style Selector="Border#ComposerBar:pointerover">
       <Setter Property="BorderBrush" Value="{DynamicResource BorderInputBrush}" />

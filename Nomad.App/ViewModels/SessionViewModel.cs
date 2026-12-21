@@ -350,10 +350,10 @@ public sealed partial class SessionViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TitleOrPlaceholder))]
     [NotifyPropertyChangedFor(nameof(HasTitle))]
     [NotifyPropertyChangedFor(nameof(ShowWorktreeToggle))]
-    [NotifyPropertyChangedFor(nameof(GitChipText))]
+    [NotifyPropertyChangedFor(nameof(GitChipText), nameof(TitleBranchName))]
     [NotifyPropertyChangedFor(nameof(GitChipToolTip))]
     [NotifyPropertyChangedFor(nameof(ShowTitleGit))]
-    [NotifyPropertyChangedFor(nameof(IsWorktreeSession))]
+    [NotifyPropertyChangedFor(nameof(IsWorktreeSession), nameof(TitleWorktreeName), nameof(HasTitleWorktree))]
     [NotifyPropertyChangedFor(nameof(CanShowFiles))]
     [NotifyPropertyChangedFor(nameof(CanSwitchBackend), nameof(BackendToolTip))]
     [NotifyPropertyChangedFor(nameof(IsFolderMissing))]
@@ -361,9 +361,9 @@ public sealed partial class SessionViewModel : ObservableObject
     public partial bool IsNew { get; set; } = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsWorktreeSession))]
+    [NotifyPropertyChangedFor(nameof(IsWorktreeSession), nameof(TitleWorktreeName), nameof(HasTitleWorktree))]
     [NotifyPropertyChangedFor(nameof(WorktreeTitleToolTip))]
-    [NotifyPropertyChangedFor(nameof(FolderName))]
+    [NotifyPropertyChangedFor(nameof(FolderName), nameof(TitleProjectName))]
     [NotifyPropertyChangedFor(nameof(HasFolder))]
     [NotifyPropertyChangedFor(nameof(CanShowFiles))]
     [NotifyPropertyChangedFor(nameof(FolderToolTip))]
@@ -396,6 +396,28 @@ public sealed partial class SessionViewModel : ObservableObject
 
     public string FolderName => MainViewModel.ProjectName(Folder);
 
+    /// <summary>
+    /// The repository root and linked worktree reported by Git for the current working folder.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitleProjectName), nameof(TitleWorktreeName), nameof(HasTitleWorktree), nameof(IsWorktreeSession))]
+    private partial (string? Repository, string? Worktree) CheckoutNames { get; set; }
+
+    /// <summary>
+    /// The project label remains available while Git loads and for folders outside a repository.
+    /// </summary>
+    public string TitleProjectName => CheckoutNames.Repository ?? FolderName;
+
+    /// <summary>
+    /// Name of the linked checkout beside the branch.
+    /// </summary>
+    public string? TitleWorktreeName => CheckoutNames.Worktree ?? (GitFolder is { } folder ? GitInfo.WorktreeName(folder) : null);
+
+    /// <summary>
+    /// A linked checkout may already be selected before the first prompt.
+    /// </summary>
+    public bool HasTitleWorktree => TitleWorktreeName is not null;
+
     /// <summary>The folder is in a git repository: the git chip shows, and a new session can start in a worktree.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowWorktreeToggle))]
@@ -411,7 +433,7 @@ public sealed partial class SessionViewModel : ObservableObject
     public bool ShowTitleGit => !IsNew && IsGitFolder;
 
     /// <summary>The session runs in a worktree of its repository (<c>.claude\worktrees</c>).</summary>
-    public bool IsWorktreeSession => !IsNew && GitFolder is { } folder && GitInfo.WorktreeOwner(folder) is not null;
+    public bool IsWorktreeSession => !IsNew && HasTitleWorktree;
 
     public string WorktreeTitleToolTip => $"Worktree {GitFolder}";
 
@@ -420,6 +442,7 @@ public sealed partial class SessionViewModel : ObservableObject
     /// branch and worktree follow it. The session stays in <see cref="Folder"/> (it resumes there, its files, its group).
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitleWorktreeName), nameof(HasTitleWorktree))]
     [NotifyPropertyChangedFor(nameof(IsWorktreeSession), nameof(WorktreeTitleToolTip), nameof(GitChipText), nameof(GitChipToolTip))]
     public partial string? WorkFolder { get; set; }
 
@@ -428,12 +451,12 @@ public sealed partial class SessionViewModel : ObservableObject
 
     /// <summary>The folder's checked-out branch.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(GitChipText))]
+    [NotifyPropertyChangedFor(nameof(GitChipText), nameof(TitleBranchName))]
     public partial string GitBranch { get; set; } = "";
 
     /// <summary>A new session's worktree starts from this branch (null: the one checked out).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(GitChipText))]
+    [NotifyPropertyChangedFor(nameof(GitChipText), nameof(TitleBranchName))]
     public partial string? WorktreeFrom { get; set; }
 
     /// <summary>
@@ -441,12 +464,12 @@ public sealed partial class SessionViewModel : ObservableObject
     /// a running one its worktree, if any, and branch.
     /// </summary>
     public string GitChipText =>
-        IsNew ? (UseWorktree ? WorktreeFrom ?? GitBranch : GitBranch)
+        IsNew ? TitleBranchName
         : IsWorktreeSession ? $"worktree · {GitBranch}"
         : GitBranch;
 
     /// <summary>The branch the git chip is about: the worktree's start for a new session with Worktree on, else the checked-out one.</summary>
-    private string ChipBranch => IsNew && UseWorktree ? WorktreeFrom ?? GitBranch : GitBranch;
+    public string TitleBranchName => IsNew && UseWorktree ? WorktreeFrom ?? GitBranch : GitBranch;
 
     public string GitChipToolTip =>
         IsNew ? (UseWorktree ? "The branch the new worktree starts from" : "Switch branch")
@@ -531,6 +554,7 @@ public sealed partial class SessionViewModel : ObservableObject
         var work = await ReadWorkFolderAsync();
         var folder = IsNew ? home : work ?? home;
         var status = folder is null ? null : await GitInfo.GetAsync(folder, 1, refresh: true);
+        var names = status is not null && folder is not null ? await GitInfo.CheckoutNamesAsync(folder) : default;
         if (home != Folder)
         {
             return;
@@ -538,6 +562,7 @@ public sealed partial class SessionViewModel : ObservableObject
 
         // The move and the branch it found show together.
         var moved = MoveWorkFolder(work);
+        CheckoutNames = names;
         IsGitFolder = status is not null;
         GitChanges = status?.Changes ?? 0;
         GitBranch = status?.Branch ?? "";
@@ -575,9 +600,9 @@ public sealed partial class SessionViewModel : ObservableObject
     private async Task RefreshAheadAsync()
     {
         var folder = GitFolder;
-        var branch = ChipBranch;
+        var branch = TitleBranchName;
         var ahead = folder is null || branch.Length == 0 || branch == "detached" ? 0 : await GitInfo.AheadAsync(folder, branch);
-        if (folder == GitFolder && branch == ChipBranch)
+        if (folder == GitFolder && branch == TitleBranchName)
         {
             GitAhead = ahead;
         }
@@ -661,6 +686,7 @@ public sealed partial class SessionViewModel : ObservableObject
                 _main.SaveSettings();
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(GitChipText));
+                OnPropertyChanged(nameof(TitleBranchName));
                 OnPropertyChanged(nameof(GitChipToolTip));
                 OnPropertyChanged(nameof(BranchMenuHeader));
                 OnPropertyChanged(nameof(WorktreeToolTip));
@@ -1159,6 +1185,7 @@ public sealed partial class SessionViewModel : ObservableObject
         }
 
         WorkFolder = null;
+        CheckoutNames = default;
         _ = RefreshGitAsync();
 
         if (_main.IsSidePanelOpen)

@@ -14,7 +14,7 @@
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
         WindowDecorations="BorderOnly"
-        ExtendClientAreaTitleBarHeightHint="40"
+        ExtendClientAreaTitleBarHeightHint="{DynamicResource HeaderHeight}"
         Background="{DynamicResource BgMainBrush}">
 
   <Window.KeyBindings>
@@ -61,7 +61,38 @@
     <Style Selector="Border.resizegrip:pointerover > Border, Border.resizegrip.dragging > Border">
       <Setter Property="Opacity" Value="1" />
     </Style>
-    <!-- The title bar's Code / Files switch: labeled segments over a sliding thumb. -->
+    <Style Selector="Grid#TitleBar.chat TextBlock#SessionTitleText">
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+    </Style>
+    <Style Selector="Grid#TitleBar StackPanel.titlegit">
+      <Setter Property="IsVisible" Value="{Binding Current.ShowTitleGit}" />
+    </Style>
+    <Style Selector="Grid#TitleBar.chat StackPanel.titlegit">
+      <Setter Property="IsVisible" Value="{Binding Current.IsGitFolder}" />
+    </Style>
+    <Style Selector="Grid#TitleBar.chat StackPanel#TitleProject">
+      <Setter Property="IsVisible" Value="{Binding Current.HasFolder}" />
+    </Style>
+    <Style Selector="Grid#TitleBar TextBlock.gitname">
+      <Setter Property="MaxWidth" Value="220" />
+    </Style>
+    <Style Selector="Grid#TitleBar.chat TextBlock.gitname">
+      <Setter Property="MaxWidth" Value="170" />
+    </Style>
+    <Style Selector="Grid#TitleBar.chat.crowded TextBlock.gitname">
+      <Setter Property="MaxWidth" Value="76" />
+    </Style>
+    <Style Selector="Grid#TitleBar.chat.crowded TextBlock.worktreename">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Grid#TitleBar Border#TitleWorktree">
+      <Setter Property="IsVisible" Value="{Binding Current.IsWorktreeSession}" />
+    </Style>
+    <Style Selector="Grid#TitleBar.chat Border#TitleWorktree">
+      <Setter Property="IsVisible" Value="{Binding Current.HasTitleWorktree}" />
+    </Style>
+
+    <!-- The title bar's Chat / Files switch uses a sliding thumb. -->
     <Style Selector="Border.viewswitch">
       <Setter Property="Background" Value="{DynamicResource BgSegmentsBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource BorderCardBrush}" />
@@ -150,7 +181,7 @@
             <DoubleTransition Property="Width" Duration="0:0:0.2" Easing="CubicEaseOut" />
           </Transitions>
         </Border.Transitions>
-        <Grid Width="{Binding SidebarContentWidth}" HorizontalAlignment="Right" RowDefinitions="40,Auto,Auto,*,Auto">
+        <Grid Width="{Binding SidebarContentWidth}" HorizontalAlignment="Right" RowDefinitions="Auto,Auto,Auto,*,Auto">
           <Grid.Styles>
             <!-- Session rows fold their height and fade when they are archived or deleted. -->
             <Style Selector="Button.sessionrow">
@@ -324,9 +355,6 @@
                 </Transitions>
               </Setter>
             </Style>
-            <Style Selector="Border.chat Border.agentlogo">
-              <Setter Property="HorizontalAlignment" Value="Right" />
-            </Style>
             <Style Selector="Border.chat Border.agentlogo c|AgentLogo">
               <Setter Property="Tint" Value="#BDBDBD" />
             </Style>
@@ -353,6 +381,9 @@
               <Setter Property="MaxWidth" Value="15" />
               <Setter Property="Opacity" Value="1" />
               <Setter Property="Margin" Value="5,0,0,0" />
+            </Style>
+            <Style Selector="Border.agentlogo.leading.shown">
+              <Setter Property="Margin" Value="0,0,6,0" />
             </Style>
             <Style Selector="Border.agentlogo.bottom.shown">
               <Setter Property="Margin" Value="5,-5,0,0" />
@@ -633,11 +664,15 @@
                             VerticalAlignment="Center"
                             IsVisible="{Binding IsElsewhere}"
                             ToolTip.Tip="Running in another Nomad window or a terminal" />
+                    <Border Classes="agentlogo leading" Classes.shown="{Binding ShowLogo}" Background="Transparent"
+                            IsVisible="{DynamicResource ChatStyle}" ToolTip.Tip="{Binding BackendName}">
+                      <c:AgentLogo Size="15" Backend="{Binding Backend}" />
+                    </Border>
                   </StackPanel>
-                  <!-- Long titles fade before the provider logo. Chat aligns it at the right edge of the title column. -->
+                  <!-- Classic places the logo beside the title or the project line. -->
                   <c:TrailPanel Grid.Column="1" IsVisible="{Binding !IsRenaming}" VerticalAlignment="Center">
                     <c:SessionTitle Classes="sessiontitle" Text="{Binding Title}" VerticalAlignment="Center" ClipToBounds="True" />
-                    <Border Classes="agentlogo" Classes.shown="{Binding ShowLogoTop}" Background="Transparent"
+                    <Border Classes="agentlogo" Classes.shown="{Binding ShowLogoTop}" IsVisible="{DynamicResource ClassicStyle}" Background="Transparent"
                             ToolTip.Tip="{Binding BackendName}">
                       <c:AgentLogo Size="15" Backend="{Binding Backend}" FillOpacity="0.5" />
                     </Border>
@@ -660,7 +695,7 @@
                                  FontWeight="Normal"
                                  Foreground="{DynamicResource TextMutedBrush}" />
                     </c:EdgeFade>
-                    <Border Classes="agentlogo bottom" Classes.shown="{Binding ShowLogoBottom}" Background="Transparent"
+                    <Border Classes="agentlogo bottom" Classes.shown="{Binding ShowLogoBottom}" IsVisible="{DynamicResource ClassicStyle}" Background="Transparent"
                             ToolTip.Tip="{Binding BackendName}">
                       <c:AgentLogo Size="15" Backend="{Binding Backend}" />
                     </Border>
@@ -778,7 +813,7 @@
           </Grid.DataTemplates>
 
           <!-- Title bar part over the sidebar: drags the window. -->
-          <Panel Grid.Row="0" Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
+          <Panel Grid.Row="0" Height="{DynamicResource HeaderHeight}" Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
             <c:HazardStripes IsVisible="{x:Static app:Program.IsDebugRun}" />
             <!-- A debug run says so, just left of the settings button, level with the buttons. -->
             <TextBlock Text="DEBUG"
@@ -1171,10 +1206,10 @@
       </Border>
 
       <!-- ============================================================ main -->
-      <Grid Grid.Column="1" RowDefinitions="40,*">
+      <Grid Grid.Column="1" RowDefinitions="Auto,*">
         <Border Grid.RowSpan="2" Background="{DynamicResource BgSidebarBrush}" IsVisible="{DynamicResource ChatStyle}" />
         <Border Grid.Row="0">
-        <Grid Name="TitleBar"
+        <Grid Name="TitleBar" Classes.chat="{DynamicResource ChatStyle}" Height="{DynamicResource HeaderHeight}"
               ColumnDefinitions="*,Auto"
               Background="Transparent"
               PointerPressed="OnTitleBarPointerPressed">
@@ -1243,32 +1278,32 @@
                          IsVisible="{Binding !Current.HasTitle}"
                          VerticalAlignment="Center" />
               <!-- The project's name, then "|" before the branch. -->
-              <StackPanel Grid.Column="2" Orientation="Horizontal"
+              <StackPanel Grid.Column="2" Name="TitleProject" Orientation="Horizontal"
                           Spacing="6"
                           Margin="6,0,0,0"
                           Background="Transparent"
-                          IsVisible="{Binding Current.ShowTitleGit}"
+                          Classes="titlegit"
                           TextElement.FontSize="{DynamicResource UiFontSizeSmall}"
                           ToolTip.Tip="{Binding Current.FolderToolTip}">
-                <TextBlock Text="{Binding Current.FolderName}"
-                           Classes="muted"
-                           MaxWidth="220"
+                <c:Icon Size="12" Data="{StaticResource IconFolder}" Stroke="{DynamicResource TextMutedBrush}"
+                        VerticalAlignment="Center" IsVisible="{DynamicResource ChatStyle}" />
+                <TextBlock Text="{Binding Current.TitleProjectName}"
+                           Classes="muted gitname"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" />
-                <TextBlock Text="|" Classes="muted" VerticalAlignment="Center" />
+                <TextBlock Text="|" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding Current.IsGitFolder}" />
               </StackPanel>
               <StackPanel Grid.Column="3" Name="TitleBranch"
                           Orientation="Horizontal"
                           Spacing="6"
                           Margin="6,0,0,0"
                           Background="Transparent"
-                          IsVisible="{Binding Current.ShowTitleGit}"
+                          Classes="titlegit"
                           ToolTip.Tip="{Binding Current.GitChipToolTip}">
                 <c:Icon Size="13" Data="{StaticResource IconGitBranch}" Stroke="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Current.GitBranch}"
-                           Classes="muted"
+                <TextBlock Text="{Binding Current.TitleBranchName}"
+                           Classes="muted gitname"
                            FontSize="{DynamicResource UiFontSizeSmall}"
-                           MaxWidth="220"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" />
                 <!-- Unpushed commits: "| ↑ N", the count bold white; its tooltip shows at once. -->
@@ -1301,9 +1336,14 @@
               <Border Grid.Column="4" Name="TitleWorktree"
                       Background="Transparent"
                       Margin="8,0,0,0"
-                      IsVisible="{Binding Current.IsWorktreeSession}"
                       ToolTip.Tip="{Binding Current.WorktreeTitleToolTip}">
-                <c:Icon Size="13" Data="{StaticResource IconWorktree}" Stroke="{DynamicResource RingBrush}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <c:Icon Size="13" Data="{StaticResource IconWorktree}" Stroke="{DynamicResource RingBrush}" VerticalAlignment="Center" />
+                  <Panel IsVisible="{DynamicResource ChatStyle}">
+                    <TextBlock Classes="muted worktreename" FontSize="{DynamicResource UiFontSizeSmall}" VerticalAlignment="Center"
+                               Text="{Binding Current.TitleWorktreeName}" MaxWidth="112" TextTrimming="CharacterEllipsis" />
+                  </Panel>
+                </StackPanel>
               </Border>
               <Border Grid.Column="5" Name="TitleHubSync"
                       Background="Transparent"

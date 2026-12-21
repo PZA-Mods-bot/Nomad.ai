@@ -60,6 +60,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         TranscriptWidth = s.TranscriptWidth;
         Theme = s.Theme;
         ChatStyle = s.ChatStyle;
+        ChatDarker = s.ChatDarker;
         ChatAccent = new ThemeColorRow(new ThemeToken("Accent", "Chat", "Accent"), Themes.ChatAccent, s.ChatAccent, ChangeChatAccent);
         AgentAccounts =
         [
@@ -294,8 +295,28 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnChatStyleChanged(bool value)
     {
         Apply(s => s.ChatStyle = value, appearance: true);
-        if (_loaded) RefreshThemeColors();
+        if (!_loaded) return;
+
+        _main.ApplyMainBackend();
+        RefreshThemeColors();
     }
+
+    /// <summary>
+    /// Optional darker surfaces for the Chat layout.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ChatDarker { get; set; }
+
+    /// <summary>
+    /// Apply the chosen shade without changing Classic or the Chat accent.
+    /// </summary>
+    partial void OnChatDarkerChanged(bool value) => Apply(s => s.ChatDarker = value, appearance: true);
+
+    /// <summary>
+    /// Toggle the background shade from Appearance.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleChatDarker() => ChatDarker = !ChatDarker;
 
     /// <summary>
     /// Save the accent separately so Classic presets remain intact.
@@ -429,6 +450,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         Apply(s => s.DefaultBackend = value.Id, appearance: false);
+        if (_loaded && ChatStyle) _main.ApplyMainBackend();
         RefreshDefaultModels();
         _ = LoadDefaultBackendCatalogIfNeededAsync(value.Id);
     }

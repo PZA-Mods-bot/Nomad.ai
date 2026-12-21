@@ -52,14 +52,23 @@ public sealed class ChatStyleTests
             File.WriteAllText(path, """{"theme":"Light","colorTheme":"custom"}""");
             var settings = SettingsStore.Load(path);
             Assert.False(settings.ChatStyle);
+            Assert.False(settings.ChatDarker);
+            Assert.Null(settings.HiddenSidebarAgent);
             Assert.Null(settings.ChatAccent);
 
             settings.ChatStyle = true;
+            settings.ChatDarker = true;
+            settings.DefaultBackend = "codex";
+            settings.MainBackend = "antigravity";
             settings.ChatAccent = "#859EFF";
             SettingsStore.Save(settings, path);
 
             var reopened = SettingsStore.Load(path);
             Assert.True(reopened.ChatStyle);
+            Assert.True(reopened.ChatDarker);
+            Assert.Equal("codex", reopened.HiddenSidebarAgent);
+            reopened.ChatStyle = false;
+            Assert.Equal("antigravity", reopened.HiddenSidebarAgent);
             Assert.Equal("#859EFF", reopened.ChatAccent);
             Assert.Equal("Light", reopened.Theme);
             Assert.Equal("custom", reopened.ColorTheme);

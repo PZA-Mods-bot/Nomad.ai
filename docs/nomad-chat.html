@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New session · Nomad</title>
+<style>
+:root {
+  color-scheme: dark;
+  --rail: #1d1d1d;
+  --canvas: #181818;
+  --muted: #999;
+  --ease: 180ms cubic-bezier(.215,.61,.355,1);
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  display: flex;
+  height: 100dvh;
+  background: var(--rail);
+  color: #ddd;
+  font: 14px "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+button, label, summary, .row, header, footer, .bar, .context, .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+button, label, summary {
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  padding: 8px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: background var(--ease), color var(--ease);
+}
+button:hover, label:hover, summary:hover { background: #ffffff0d; color: white }
+button:focus-visible, summary:focus-visible, #drawer:focus-visible ~ main label { outline: 2px solid #bbb }
+#drawer { position: absolute; clip-path: inset(100%) }
+aside {
+  width: 260px;
+  overflow: hidden;
+  transition: width var(--ease), opacity var(--ease);
+}
+#drawer:checked ~ aside { width: 0; opacity: 0; visibility: hidden }
+.rail {
+  width: 260px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0 9px;
+}
+.brand {
+  height: 62px;
+  flex: none;
+  padding: 0 4px 0 9px;
+  font-weight: 600;
+  font-size: 19px;
+  color: #fafafa;
+  letter-spacing: -.6px;
+  gap: 7px;
+}
+.brand > svg { width: 24px; height: 24px; stroke: none; fill: currentColor }
+.end { margin-left: auto }
+.brand button { color: #aaa }
+nav button, .row, summary { width: 100%; height: 33px; padding: 0 10px }
+.active { background: #303030; color: #fff; font-weight: 500 }
+small { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 400 }
+.history { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #383838 transparent; flex: 1 }
+summary {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  gap: 5px;
+  margin: 17px 0 3px;
+  list-style: none;
+}
+summary::-webkit-details-marker { display: none }
+summary svg { width: 13px; transition: transform var(--ease) }
+details[open] summary svg { transform: rotate(90deg) }
+details::details-content {
+  interpolate-size: allow-keywords;
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition: height var(--ease), opacity var(--ease), content-visibility var(--ease) allow-discrete;
+}
+details[open]::details-content { height: auto; opacity: 1 }
+.row { height: 32px; border-radius: 8px; transition: background var(--ease) }
+.row:hover { background: #ffffff09 }
+.row svg { color: #aaa; width: 16px }
+.row .orange { color: #f3996a }
+.row .blue { color: #86bafc }
+.dot { width: 7px; height: 7px; background: #399afc; border-radius: 50%; margin-left: auto }
+footer { height: 58px; padding: 0 3px 0 9px; flex: none }
+.avatar {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #8657a0;
+  color: white;
+  font-size: 10px;
+  width: 25px;
+  height: 25px;
+}
+main {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  background: var(--canvas);
+  border: 1px solid #262626;
+  border-radius: 14px 0 0 14px;
+  margin-top: 6px;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 56px 20px;
+}
+header {
+  position: absolute;
+  inset: 7px 12px auto;
+  color: #bbb;
+  gap: 4px;
+}
+header svg { width: 18px; height: 18px }
+section { width: min(660px,100%); min-width: 0; text-align: center }
+h1 { margin: 0 0 23px; color: #fafafa; font-size: 28px; font-weight: 500; letter-spacing: -.8px }
+.bar {
+  background: #353535;
+  box-shadow: inset 0 0 0 1px #ffffff08;
+  border-radius: 25px;
+  padding: 7px 8px;
+  gap: 4px;
+  transition: box-shadow var(--ease);
+}
+.bar:focus-within { box-shadow: inset 0 0 0 1px #666 }
+.bar button { border-radius: 22px; color: #fafafa }
+input[type=text] {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: white;
+  font: inherit;
+  border: 0;
+  outline: none;
+}
+input::placeholder { color: #aaa }
+select {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+option { background: #303030; color: white }
+.model { gap: 5px; font-size: 13px; font-weight: 500; color: white; position: relative }
+.model select { padding: 6px 18px 6px 4px }
+.model svg { position: absolute; top: 50%; transform: translateY(-50%); right: 0; pointer-events: none; width: 14px; color: #bbb }
+.bar .send { background: #fafafa; color: #191919; padding: 6px; margin-left: 2px }
+.send svg { stroke-width: 2.3; width: 18px; height: 18px }
+.send:hover { background: #ddd }
+.context { justify-content: center; gap: 2px; margin-top: 7px; color: #a3a3a3; font-size: 13px }
+.context button { gap: 6px }
+.context svg { width: 15px }
+.context svg:last-child { width: 12px }
+@media (max-width: 800px) {
+  aside { position: absolute; inset: 0 auto 0 0; z-index: 1; background: var(--rail); width: 0; opacity: 0; visibility: hidden }
+  #drawer:checked ~ aside { width: 260px; visibility: visible; opacity: 1; box-shadow: 0 0 0 100vw #0007 }
+  #drawer:checked ~ main label { position: fixed; top: 12px; left: 265px; z-index: 2 }
+  main { margin: 0; border: 0; padding-inline: 14px }
+}
+@media (max-width: 530px) {
+  .model { font-size: 12px }
+  .bar { gap: 0 }
+  .bar .mic, .context button:last-child { display: none }
+  h1 { font-size: 25px }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ease: 0s linear }
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 256 256"><path d="M86.5 48 147 200h-40l-20.5-81L66 200H26zM103 48h65l61 152h-65z"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M2 7V6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7zm0 3h20"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="branch" viewBox="0 0 24 24">
+    <circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 3v12m12-6q0 7-9 9"/>
+  </symbol>
+  <symbol id="terminal" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m6 9 3 3-3 3m6 0h5"/></symbol>
+  <symbol id="panel" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M9 4v16"/></symbol>
+</svg>
+<input type="checkbox" id="drawer" aria-label="Toggle sidebar">
+<aside>
+  <div class="rail">
+    <div class="brand">
+      <svg viewBox="0 0 24 24"><use href="#logo"/></svg> Nomad
+      <button class="end" aria-label="Search sessions"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+    </div>
+    <nav>
+      <button class="active">
+        <svg viewBox="0 0 24 24"><path d="M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M9 15l1-4 9-9 3 3-9 9z"/></svg>
+        New session <small>Ctrl N</small>
+      </button>
+      <button><svg viewBox="0 0 24 24"><use href="#branch"/></svg> Pull requests &amp; issues</button>
+      <button><svg viewBox="0 0 24 24"><path d="m14 2-11 12h8l-1 8 11-13h-8z"/></svg> Workflows</button>
+    </nav>
+    <div class="history">
+      <details open>
+        <summary>Alive <svg viewBox="0 0 24 24"><use href="#right"/></svg></summary>
+        <div class="row"><svg viewBox="0 0 24 24" class="orange"><use href="#terminal"/></svg> Refine the composer <i class="dot"></i></div>
+        <div class="row"><svg viewBox="0 0 24 24" class="blue"><use href="#terminal"/></svg> Fix hub reconnects</div>
+      </details>
+      <details open>
+        <summary>Projects <svg viewBox="0 0 24 24"><use href="#right"/></svg></summary>
+        <div class="row"><svg viewBox="0 0 24 24"><use href="#folder"/></svg> Nomad.ai</div>
+        <div class="row"><svg viewBox="0 0 24 24"><use href="#folder"/></svg> Cloudovna.Web</div>
+        <div class="row"><svg viewBox="0 0 24 24"><use href="#folder"/></svg> Playground</div>
+      </details>
+      <details open>
+        <summary>Recents <svg viewBox="0 0 24 24"><use href="#right"/></svg></summary>
+        <div class="row">Review mobile navigation</div>
+        <div class="row">Add keyboard shortcuts</div>
+        <div class="row">Trace startup latency</div>
+        <div class="row">Update the release notes</div>
+        <div class="row">Simplify workspace settings</div>
+        <div class="row">Session search filters</div>
+        <div class="row">Polish the diff viewer</div>
+        <div class="row">Cache project icons</div>
+        <div class="row">Inspect render times</div>
+      </details>
+    </div>
+    <footer>
+      <span class="avatar">MV</span> Martin Vlček
+      <button class="end" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M10 2h4l1 3 2 1 3-.5 2 3.5-2 2v2l2 2-2 3.5-3-.5-2 1-1 3h-4l-1-3-2-1-3 .5L2 15l2-2v-2L2 9l2-3.5L7 6l2-1z"/></svg>
+      </button>
+    </footer>
+  </div>
+</aside>
+<main>
+  <header>
+    <label for="drawer" title="Toggle sidebar"><svg viewBox="0 0 24 24"><use href="#panel"/></svg></label>
+    <button class="end" aria-label="Terminal"><svg viewBox="0 0 24 24"><use href="#terminal"/></svg></button>
+    <button aria-label="Side panel" style="transform:scaleX(-1)"><svg viewBox="0 0 24 24"><use href="#panel"/></svg></button>
+  </header>
+  <section>
+    <h1>Ready when you are.</h1>
+    <div class="bar">
+      <button aria-label="Add context"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
+      <input type="text" placeholder="Ask Nomad" aria-label="Message Nomad">
+      <div class="model">
+        <select aria-label="Model">
+          <option>GPT-6 High</option>
+          <option>Opus</option>
+          <option>Sonnet</option>
+        </select>
+        <svg viewBox="0 0 24 24"><use href="#down"/></svg>
+      </div>
+      <button class="mic" aria-label="Dictate">
+        <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/></svg>
+      </button>
+      <button class="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+    </div>
+    <div class="context">
+      <button><svg viewBox="0 0 24 24"><use href="#folder"/></svg> Nomad.ai <svg viewBox="0 0 24 24"><use href="#down"/></svg></button>
+      <button><svg viewBox="0 0 24 24"><use href="#branch"/></svg> main <svg viewBox="0 0 24 24"><use href="#down"/></svg></button>
+      <button><svg viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM9 12l2 2 4-5"/></svg> Ask first <svg viewBox="0 0 24 24"><use href="#down"/></svg></button>
+    </div>
+  </section>
+</main>
+</body>
+</html>

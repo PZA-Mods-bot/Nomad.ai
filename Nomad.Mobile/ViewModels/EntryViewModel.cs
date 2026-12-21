@@ -184,7 +184,13 @@ public sealed partial class EntryViewModel : ObservableObject, IDisposable, ITra
     /// <summary>Long text shows clipped until Show more; a thought folds by itself instead.</summary>
     public bool IsClipped => !IsThinking && !IsFiles && !IsExpanded && Text.Length > ClipAt;
 
-    public string ShownText => IsClipped ? Text[..ClipAt].TrimEnd() + "…" : Text;
+    public string ShownText => IsClipped ? ClipText(Text) : Text;
+
+    private static string ClipText(string text)
+    {
+        var cut = ClipAt < text.Length && char.IsHighSurrogate(text[ClipAt - 1]) ? ClipAt - 1 : ClipAt;
+        return text[..cut].TrimEnd() + "…";
+    }
 
     /// <summary>A card as it stands in the transcript: its title, and how it was answered.</summary>
     public string CardText => Entry.Card is { } card

@@ -1181,4 +1181,17 @@ public sealed class ViewModelTests
         Assert.True(entry.HasText);
         Assert.Equal(2, entry.AttachedFiles.Count);
     }
+
+    [Fact]
+    public void Clipping_a_long_entry_never_splits_a_surrogate_pair()
+    {
+        var text = new string('x', EntryViewModel.ClipAt - 1) + "🔥 trailing text";
+        var entry = new EntryViewModel(new ChatEntry(0, "assistant", text));
+        Assert.True(entry.IsClipped);
+        var shown = entry.ShownText;
+        Assert.EndsWith("…", shown);
+        var body = shown[..^1];
+        Assert.False(char.IsHighSurrogate(body[^1]));
+        Assert.Equal(EntryViewModel.ClipAt - 1, body.Length);
+    }
 }

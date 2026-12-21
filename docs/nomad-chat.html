@@ -10,6 +10,7 @@
   --rail: #171717;
   --width: min(372px, 85vw);
   --canvas: #181818;
+  --accent: #fff;
   --muted: #999;
   --ease: 180ms cubic-bezier(.215,.61,.355,1);
 }
@@ -112,9 +113,40 @@ details[open]::details-content { height: auto; opacity: 1 }
 .session small, .group { color: #999; font-size: 12px; margin-top: 2px }
 .session[aria-current] { background: #292929; color: #f3f3f3 }
 .session[aria-current] b { font-weight: 600 }
-.ring { border: 2px solid #26463d; border-left-color: #16ad84; border-radius: 50%; width: 13px; height: 13px }
-.dot { width: 6px; height: 6px; background: #4792fa; border-radius: 50%; margin: 0 4px }
-.session svg { color: #ae7cf7; width: 13px }
+.ring {
+  border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-left-color: var(--accent);
+  border-radius: 50%;
+  width: 13px;
+  height: 13px;
+}
+.dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; margin: 0 4px }
+.session svg { color: var(--accent); width: 13px }
+.palette {
+  position: absolute;
+  top: 4px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  color: #bbb;
+  font-size: 13px;
+}
+.palette label { gap: 7px }
+.palette input {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px #ffffff40;
+  cursor: pointer;
+}
+.palette input::-webkit-color-swatch-wrapper { padding: 0 }
+.palette input::-webkit-color-swatch { border: 0; border-radius: 50% }
+.palette input::-moz-color-swatch { border: 0; border-radius: 50% }
+.palette button { font-size: 12px; color: #aaa }
 .group { padding: 6px 9px 5px; margin-top: 7px }
 #drawer:not(:checked) ~ main header label { display: none }
 main {
@@ -171,9 +203,9 @@ option { background: #303030; color: white }
 .model { gap: 5px; font-size: 13px; font-weight: 500; color: white; position: relative }
 .model select { padding: 6px 18px 6px 4px }
 .model svg { position: absolute; top: 50%; transform: translateY(-50%); right: 0; pointer-events: none; width: 14px; color: #bbb }
-.bar .send { background: #fafafa; color: #191919; padding: 6px; margin-left: 2px }
+.bar .send { background: var(--accent); color: var(--ink, #191919); padding: 6px; margin-left: 2px }
 .send svg { stroke-width: 2.3; width: 18px; height: 18px }
-.send:hover { background: #ddd }
+.send:hover { background: color-mix(in srgb, var(--accent) 88%, #888) }
 .context { justify-content: center; gap: 2px; margin-top: 7px; color: #a3a3a3; font-size: 13px }
 .context button { gap: 6px }
 .context svg { width: 15px }
@@ -183,7 +215,7 @@ option { background: #303030; color: white }
   #drawer:checked ~ main header label { display: none }
   aside { position: absolute; inset: 0 auto 0 0; z-index: 1; background: var(--rail); width: 0; opacity: 0; visibility: hidden }
   #drawer:checked ~ aside { width: var(--width); visibility: visible; opacity: 1; box-shadow: 0 0 0 100vw #0007 }
-  main { margin: 0; border: 0; padding-inline: 14px }
+  main { border: 0; padding-inline: 14px }
 }
 @media (max-width: 530px) {
   .model { font-size: 12px }
@@ -258,6 +290,10 @@ option { background: #303030; color: white }
     </div>
   </div>
 </aside>
+<div class="palette">
+  <label><input id="accent" type="color" value="#ffffff"> Accent</label>
+  <button id="white" title="Reset accent to white">White</button>
+</div>
 <main>
   <header>
     <label for="drawer" title="Toggle sidebar"><svg viewBox="0 0 24 24"><use href="#panel"/></svg></label>
@@ -289,5 +325,25 @@ option { background: #303030; color: white }
     </div>
   </section>
 </main>
+<script>
+const picker = document.getElementById("accent");
+
+function applyAccent() {
+  const channels = picker.value.slice(1).match(/../g).map(hex => parseInt(hex, 16) / 255);
+  const [r, g, b] = channels.map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+  const luminance = .2126 * r + .7152 * g + .0722 * b;
+  const style = document.documentElement.style;
+
+  style.setProperty("--accent", picker.value);
+  style.setProperty("--ink", luminance > .179 ? "#000" : "#fff");
+}
+
+picker.addEventListener("input", applyAccent);
+document.getElementById("white").addEventListener("click", () => {
+  picker.value = "#ffffff";
+  applyAccent();
+});
+applyAccent();
+</script>
 </body>
 </html>

@@ -60,7 +60,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         TranscriptWidth = s.TranscriptWidth;
         Theme = s.Theme;
         ChatStyle = s.ChatStyle;
-        ChatAccent = new ThemeColorRow(new ThemeToken("Accent", "Chat", "Accent"), Colors.White, s.ChatAccent, ChangeChatAccent);
+        ChatAccent = new ThemeColorRow(new ThemeToken("Accent", "Chat", "Accent"), Themes.ChatAccent, s.ChatAccent, ChangeChatAccent);
         AgentAccounts =
         [
             new(
@@ -281,6 +281,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// Shared color picker and reset state for Chat.
     /// </summary>
     public ThemeColorRow ChatAccent { get; }
+
+    /// <summary>
+    /// Keep a one-click monochrome option alongside the default accent.
+    /// </summary>
+    [RelayCommand]
+    private void UseWhiteAccent() => ChatAccent.Color = Colors.White;
 
     /// <summary>
     /// Switch the layout and palette together.

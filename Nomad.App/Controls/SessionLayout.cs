@@ -53,6 +53,7 @@ public sealed class SessionLayout : Grid
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
+        Classes.Set("stacked", e.NewSize.Width < 780);
         Classes.Set("small", e.NewSize.Width < 540);
         Classes.Set("mini", e.NewSize.Width < 400);
     }

@@ -625,7 +625,8 @@
                   <Border Classes="field" Width="96" Height="26" Padding="8,0">
                     <TextBox Theme="{StaticResource BareTextBox}" Text="{Binding ChatAccent.Hex}" MaxLength="7" FontSize="{DynamicResource UiFontSizeSmall}" />
                   </Border>
-                  <Button Theme="{StaticResource LineButton}" Command="{Binding ChatAccent.ResetCommand}" Content="White" />
+                  <Button Theme="{StaticResource LineButton}" Command="{Binding UseWhiteAccentCommand}" Content="White" />
+                  <Button Theme="{StaticResource LineButton}" Command="{Binding ChatAccent.ResetCommand}" Content="Reset" />
                 </StackPanel>
               </Grid>
               <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ClassicStyle}" IsVisible="False">

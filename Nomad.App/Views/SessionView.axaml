@@ -145,7 +145,7 @@
       </Setter>
     </Style>
     <!-- Folded too when the model has no effort to choose (an OpenCode model without variants). -->
-    <Style Selector="StackPanel.modelstrip.compact StackPanel.effortstrip, StackPanel.effortstrip.none">
+    <Style Selector="c|SessionLayout:not(.chat) StackPanel.modelstrip.compact StackPanel.effortstrip, StackPanel.effortstrip.none">
       <Setter Property="MaxWidth" Value="0" />
       <Setter Property="Margin" Value="0" />
       <Setter Property="Opacity" Value="0" />
@@ -606,7 +606,7 @@
       </Setter>
     </Style>
     <Style Selector="c|SessionLayout.chat.new StackPanel#ComposeArea, c|SessionLayout.chat.new Grid#StatusRow">
-      <Setter Property="MaxWidth" Value="660" />
+      <Setter Property="MaxWidth" Value="920" />
     </Style>
     <Style Selector="TextBox#Composer">
       <Setter Property="PlaceholderText" Value="{Binding ComposerPlaceholder}" />
@@ -632,8 +632,62 @@
     <Style Selector="c|SessionLayout.chat TextBlock#BranchLabel">
       <Setter Property="MaxWidth" Value="100" />
     </Style>
-    <Style Selector="c|SessionLayout.chat StackPanel.effortstrip">
-      <Setter Property="IsVisible" Value="False" />
+    <!-- In Chat the model is in the prompt, leaving the effort control within reach below it. -->
+    <Style Selector="c|SessionLayout.chat Button#FolderChip c|Icon">
+      <Setter Property="Stroke" Value="{DynamicResource ChatFolderBrush}" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Button#BranchChip c|Icon">
+      <Setter Property="Stroke" Value="{DynamicResource ChatBranchBrush}" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Button#WorktreeToggle c|Icon">
+      <Setter Property="Stroke" Value="{DynamicResource ChatWorktreeBrush}" />
+    </Style>
+    <Style Selector="StackPanel.modelstrip">
+      <Setter Property="Grid.Column" Value="4" />
+    </Style>
+    <Style Selector="Grid#StatusRow">
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Height" Duration="0:0:0.18" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="c|SessionLayout.chat.stacked Grid#StatusRow">
+      <Setter Property="Height" Value="72" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat.stacked StackPanel.modelstrip">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="6" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="c|FillSlider#EffortSlider">
+      <Setter Property="Width" Value="168" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat c|FillSlider#EffortSlider">
+      <Setter Property="Width" Value="140" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat.mini c|FillSlider#EffortSlider">
+      <Setter Property="Width" Value="108" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat TextBlock.effortlabel">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="StackPanel.chatpicker Button.modelrow">
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="10,4" />
+    </Style>
+    <Style Selector="StackPanel.chatpicker Button.modelrow.current">
+      <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+    </Style>
+    <Style Selector="StackPanel.chatpicker TextBlock.hint">
+      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
+      <Setter Property="Padding" Value="5,1" />
+    </Style>
+    <Style Selector="StackPanel.chatpicker Button#ModeRow">
+      <Setter Property="MinHeight" Value="34" />
     </Style>
     <Style Selector="c|SessionLayout.chat.small TextBlock#FolderLabel">
       <Setter Property="MaxWidth" Value="70" />
@@ -644,7 +698,7 @@
     <Style Selector="c|SessionLayout.chat.small TextBlock#InlineModel">
       <Setter Property="MaxWidth" Value="78" />
     </Style>
-    <Style Selector="c|SessionLayout.chat.small StackPanel#InlineEffort, c|SessionLayout.chat.mini TextBlock#InlineModel,
+    <Style Selector="c|SessionLayout.chat.mini TextBlock#InlineModel,
                      c|SessionLayout.chat.mini TextBlock#FolderLabel, c|SessionLayout.chat.small StackPanel.ahead TextBlock">
       <Setter Property="IsVisible" Value="False" />
     </Style>
@@ -2285,12 +2339,9 @@
           <!-- While Claude works, Send queues the prompt and Stop sits beside it. -->
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="0,7,8,7" VerticalAlignment="Top">
             <Button Name="ChatModel" Theme="{StaticResource ChipButton}" IsVisible="{DynamicResource ChatStyle}"
-                    Click="OnChatModelClick" ToolTip.Tip="Model, effort and permissions">
+                    Click="OnChatModelClick" ToolTip.Tip="Models and permissions">
               <StackPanel Orientation="Horizontal" Spacing="5">
                 <TextBlock Name="InlineModel" Classes="status" Text="{Binding ModelName}" TextTrimming="CharacterEllipsis" />
-                <StackPanel Name="InlineEffort">
-                  <TextBlock Classes="status muted" Text="{Binding EffortLabel}" IsVisible="{Binding HasEffortLevels}" />
-                </StackPanel>
                 <c:Icon Size="11" Data="{StaticResource IconChevronDown}" />
               </StackPanel>
             </Button>
@@ -2334,7 +2385,7 @@
     <!-- Status row -->
     <Grid Grid.Row="3"
           Name="StatusRow"
-          Height="44"
+          RowDefinitions="*,Auto"
           Margin="32,0"
           ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
 
@@ -2543,7 +2594,7 @@
       </Button>
 
       <!-- One chip per model; clicking the current one opens the full picker. -->
-      <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="0" Classes="modelstrip" Classes.compact="{Binding CompactModelPicker}">
+      <StackPanel Orientation="Horizontal" Spacing="0" Classes="modelstrip" Classes.compact="{Binding CompactModelPicker}">
         <!-- The agent the session runs on: Claude Code, Codex or OpenCode. Switchable until the first prompt. -->
         <Button Name="BackendChip"
                 Theme="{StaticResource ChipButton}"
@@ -2605,7 +2656,7 @@
         <!-- Effort: Default followed by the levels for this model. -->
         <StackPanel Orientation="Horizontal" Spacing="8" Classes="effortstrip" Classes.none="{Binding !HasEffortLevels}" ToolTip.Tip="{Binding EffortToolTip}">
           <c:FillSlider Name="EffortSlider"
-                        Width="168" Height="24"
+                        Height="24"
                         Thickness="16"
                         TickBrush="{DynamicResource SliderTickBrush}"
                         Maximum="{Binding EffortMaximum}"
@@ -2622,8 +2673,13 @@
           <c:Icon Size="12" Data="{StaticResource IconChevronDown}" />
           <Button.Flyout>
             <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="menu">
-              <StackPanel Width="{Binding ModelMenuWidth}">
-                <TextBlock Text="Model · this session" Classes="menuheader" />
+              <StackPanel Width="{Binding ModelMenuWidth}" Classes.chatpicker="{Binding #ChatModel.IsVisible}">
+                <TextBlock Text="Model · this session" Classes="menuheader" IsVisible="{DynamicResource ClassicStyle}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="10,8,8,10" IsVisible="{DynamicResource ChatStyle}">
+                  <c:AgentLogo Size="16" Backend="{Binding Backend}" />
+                  <TextBlock Text="{Binding BackendName}" FontWeight="SemiBold" />
+                  <TextBlock Text="Models" Classes="muted" />
+                </StackPanel>
                 <!-- OpenCode: its connected providers' models, which may be hundreds, so they can be searched. -->
                 <TextBox Name="ModelFilterBox"
                          IsVisible="{Binding IsOpenCode}"
@@ -2637,7 +2693,8 @@
                     <ItemsControl ItemsSource="{Binding ModelOptions}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:MenuOption">
-                          <Button Theme="{StaticResource MenuItemButton}" Classes="modelrow" Click="OnModelOptionClick">
+                          <Button Theme="{StaticResource MenuItemButton}" Classes="modelrow" Classes.current="{Binding IsSelected}"
+                                  Click="OnModelOptionClick">
                             <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                               <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                               <TextBlock Grid.Column="1" Text="{Binding Description}" IsVisible="{Binding HasDescription}" Classes="muted"
@@ -2672,7 +2729,8 @@
                       <ItemsControl ItemsSource="{Binding OtherModelOptions}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:MenuOption">
-                            <Button Theme="{StaticResource MenuItemButton}" Classes="modelrow" Click="OnModelOptionClick">
+                            <Button Theme="{StaticResource MenuItemButton}" Classes="modelrow" Classes.current="{Binding IsSelected}"
+                                    Click="OnModelOptionClick">
                               <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                                 <c:Icon Grid.Column="1" Size="13" Data="{StaticResource IconCheck}" Stroke="{DynamicResource CheckBrush}" IsVisible="{Binding IsSelected}" Margin="6,0,0,0" />
@@ -2688,11 +2746,8 @@
                 <StackPanel>
                   <StackPanel.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
-                      <Binding Path="HasEffortLevels" />
-                      <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                        <Binding Path="ShowMenuEffort" />
-                        <Binding ElementName="ChatModel" Path="IsVisible" />
-                      </MultiBinding>
+                      <Binding Path="ShowMenuEffort" />
+                      <Binding ElementName="ModelChip" Path="IsVisible" />
                     </MultiBinding>
                   </StackPanel.IsVisible>
                   <Border Classes="rule" />

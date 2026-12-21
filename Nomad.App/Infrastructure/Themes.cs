@@ -29,6 +29,11 @@ public static class Themes
     public const string DefaultId = "nomad";
     public const string DefaultName = "Nomad";
 
+    /// <summary>
+    /// Soft mint is the starting accent for Chat. An explicit color, including white, takes precedence.
+    /// </summary>
+    public static readonly Color ChatAccent = Color.Parse("#80DEC1");
+
     // Keys a token also sets: Fluent's combo box brushes, and the main background's transparent twin (edge fades).
     private static readonly Dictionary<string, string[]> Derived = new()
     {
@@ -185,7 +190,7 @@ public static class Themes
     /// </summary>
     public static bool UseChat(string? hex)
     {
-        var accent = TryParse(hex, out var color) ? Color.FromRgb(color.R, color.G, color.B) : Colors.White;
+        var accent = TryParse(hex, out var color) ? Color.FromRgb(color.R, color.G, color.B) : ChatAccent;
         var id = "chat:" + Hex(accent);
         if (AppliedId == id) return false;
 
@@ -219,9 +224,10 @@ public static class Themes
         var luminance = .2126 * Linear(accent.R / 255d) + .7152 * Linear(accent.G / 255d) + .0722 * Linear(accent.B / 255d);
         var ink = luminance > .179 ? Colors.Black : Colors.White;
         Set(palette, "TextOnAccent", ink);
-        Set(palette, "AccentKnob", ink);
-        Set(palette, "ClaudeBrand", Colors.White);
-        Set(palette, "AntigravityBrand", Colors.White);
+        Set(palette, "AccentKnob", accent == ChatAccent ? Colors.White : ink);
+        Set(palette, "ChatFolder", Color.Parse("#EAB982"));
+        Set(palette, "ChatBranch", Color.Parse("#B4A1F5"));
+        Set(palette, "ChatWorktree", Color.Parse("#87BDF4"));
         Set(palette, "Unread", accent);
         Set(palette, "Check", accent);
         Set(palette, "BgSearch", Color.Parse("#232323"));

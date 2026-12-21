@@ -28,7 +28,7 @@ public sealed partial class NomadSettings
     public bool ChatStyle { get; set; }
 
     /// <summary>
-    /// The Chat accent in hexadecimal. Null restores white.
+    /// The Chat accent in hexadecimal. Null restores the default accent.
     /// </summary>
     public string? ChatAccent { get; set; }
 

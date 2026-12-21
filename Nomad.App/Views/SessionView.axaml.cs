@@ -1291,9 +1291,9 @@ public partial class SessionView : UserControl
     private void OnChatModelClick(object? sender, RoutedEventArgs e) => ShowModelMenu();
 
     /// <summary>
-    /// Anchor the picker to the visible model control in either style.
+    /// Align the Chat menu with the outer prompt edge so it clears the text and send button.
     /// </summary>
-    private void ShowModelMenu() => ModelChip.Flyout?.ShowAt(ChatModel.IsVisible ? ChatModel : ModelChip);
+    private void ShowModelMenu() => ModelChip.Flyout?.ShowAt(ChatModel.IsVisible ? ComposerBar : ModelChip);
 
     /// <summary>A status-row model chip: picks that model, or opens the full picker when it is already the one.</summary>
     private void OnModelChipClick(object? sender, RoutedEventArgs e)

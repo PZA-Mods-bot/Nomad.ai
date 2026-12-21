@@ -3,6 +3,13 @@
 Released with tags `v<version>` by `.github/workflows/release.yml`, which needs a non-empty `## v<version>` section here.
 Newest first: the newest heading is also the version of local builds (`Directory.Build.props`).
 
+## v5.0.2
+
+- Desktop: removed the built-in file editor and Files view to simplify the app and keep builds lean (built-in Markdown and plain-text previews for chat attachments remain, with their toggle now under Settings › General).
+- Desktop: moved Default agent selection out of Settings and into the model picker below the prompt bar, beside Mode.
+- Desktop: capped Chat header titles at half the header width so long titles leave room in the title bar.
+- Desktop: restored the blue finished dot for unread chats in the Chat sidebar.
+
 ## v5.0.0
 
 - Try the optional Chat layout in Settings → Appearance. It brings a wider prompt bar, a compact header with repository and branch details, and a single row of model and effort controls. Classic remains the default.

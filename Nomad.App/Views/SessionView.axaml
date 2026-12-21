@@ -688,15 +688,26 @@
       <Setter Property="FillBrush" Value="{DynamicResource AccentBrush}" />
       <Setter Property="KnobBrush" Value="{DynamicResource AccentKnobBrush}" />
     </Style>
-    <!-- In Chat the rightmost menu button carries the current model. Only explicit favorites get extra chips. -->
+    <!-- Chat shows the current model as plain text and keeps shortcuts for other favorites. -->
     <Style Selector="c|SessionLayout.chat Button.modelchip:not(.favorite), c|SessionLayout.chat Button.modelchip.selected">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <Style Selector="c|SessionLayout.chat Button#ModelChip">
+    <Style Selector="c|SessionLayout.chat TextBlock.currentmodel">
       <Setter Property="MaxWidth" Value="156" />
     </Style>
-    <Style Selector="c|SessionLayout.chat Grid.tiny Button#ModelChip">
+    <Style Selector="c|SessionLayout.chat Grid.tiny TextBlock.currentmodel">
       <Setter Property="MaxWidth" Value="115" />
+    </Style>
+    <Style Selector="Grid.modelarrow">
+      <Setter Property="RenderTransform" Value="rotate(0deg)" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Grid.modelarrow.chat:not(.open)">
+      <Setter Property="RenderTransform" Value="rotate(180deg)" />
     </Style>
     <Style Selector="c|SessionLayout.chat c|FillSlider#EffortSlider">
       <Setter Property="Width" Value="112" />
@@ -2693,6 +2704,9 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <TextBlock Classes="status currentmodel" Text="{Binding ModelName}" TextTrimming="CharacterEllipsis"
+                   Margin="6,0" VerticalAlignment="Center" IsVisible="{DynamicResource ChatStyle}" />
+
         <!-- Effort: Default followed by the levels for this model. -->
         <StackPanel Orientation="Horizontal" Spacing="8" Classes="effortstrip" Classes.none="{Binding !HasEffortLevels}" ToolTip.Tip="{Binding EffortToolTip}">
           <c:FillSlider Name="EffortSlider"
@@ -2705,10 +2719,8 @@
         </StackPanel>
 
         <Button Name="ModelChip" Theme="{StaticResource ChipButton}" Classes.selected="{DynamicResource ChatStyle}" ToolTip.Tip="Models and permissions">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="status" Text="{Binding ModelName}" TextTrimming="CharacterEllipsis" Margin="0,0,5,0"
-                       VerticalAlignment="Center" IsVisible="{DynamicResource ChatStyle}" />
-            <c:Icon Grid.Column="1" Size="12" Data="{StaticResource IconChevronDown}" />
+          <Grid Classes="modelarrow" Classes.chat="{DynamicResource ChatStyle}" Classes.open="{Binding #ModelChip.Flyout.IsOpen}">
+            <c:Icon Size="12" Data="{StaticResource IconChevronDown}" />
           </Grid>
           <Button.Flyout>
             <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="menu">

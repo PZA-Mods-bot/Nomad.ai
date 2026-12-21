@@ -20,6 +20,7 @@ namespace Nomad.App.Infrastructure;
 ///                               frame-time graphs (the default three), dirty rects
 /// --dev-menu model|mode|folder|branch|plus|workflows|prompts|usage|remote|update|list|alivelist|row|forkrow|group|composer   open a menu (the update prompt, the composer's edit menu, the Idle or Alive list options, the first Idle row's, forked row's or folder heading's context menu) before the screenshot
 /// --dev-settings-open [appearance|files|agents|remotecontrol|hub|updates]  open the settings dialog (or that page) before the screenshot
+/// --dev-no-banner              hide the title bar stripes and DEBUG label
 /// --dev-settings &lt;path&gt;        settings file to use instead of %APPDATA%\Nomad\settings.json
 /// --dev-settings-search "text" [seconds]  filter the open settings by that search, that long after they open (0.5 s; repeatable)
 /// --dev-load-prompt "name"  load that saved prompt into the composer before the screenshot (as clicking it in Saved prompts does)

@@ -814,10 +814,10 @@
 
           <!-- Title bar part over the sidebar: drags the window. -->
           <Panel Grid.Row="0" Height="{DynamicResource HeaderHeight}" Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
-            <c:HazardStripes IsVisible="{x:Static app:Program.IsDebugRun}" />
+            <c:HazardStripes IsVisible="{x:Static app:Program.ShowDebugBanner}" />
             <!-- A debug run says so, just left of the settings button, level with the buttons. -->
             <TextBlock Text="DEBUG"
-                       IsVisible="{x:Static app:Program.IsDebugRun}"
+                       IsVisible="{x:Static app:Program.ShowDebugBanner}"
                        IsHitTestVisible="False"
                        FontFamily="{DynamicResource MonoFont}"
                        FontSize="13"
@@ -1213,7 +1213,7 @@
               ColumnDefinitions="*,Auto"
               Background="Transparent"
               PointerPressed="OnTitleBarPointerPressed">
-          <c:HazardStripes Grid.ColumnSpan="2" IsVisible="{x:Static app:Program.IsDebugRun}" />
+          <c:HazardStripes Grid.ColumnSpan="2" IsVisible="{x:Static app:Program.ShowDebugBanner}" />
           <!-- The title yields to the Chat / Files switch; crowded titles move the switch to the right. -->
           <Grid Name="TitleArea" ColumnDefinitions="Auto,*" ClipToBounds="True" HorizontalAlignment="Left">
             <!-- Sidebar collapsed: its buttons move here. -->

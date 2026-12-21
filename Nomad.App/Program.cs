@@ -21,8 +21,15 @@ internal static class Program
     /// <summary>The session a clicked notification asks for (it opens once the sessions are loaded).</summary>
     public static string? LaunchSessionId { get; private set; }
 
-    /// <summary>A debug run, started with <c>--dev-*</c> options: construction stripes behind the title bar mark it.</summary>
+    /// <summary>
+    /// A debug run started with <c>--dev-*</c> options.
+    /// </summary>
     public static bool IsDebugRun { get; private set; }
+
+    /// <summary>
+    /// Show the title bar stripes and DEBUG label unless previewing the regular window chrome.
+    /// </summary>
+    public static bool ShowDebugBanner { get; private set; }
 
     /// <summary>
     /// Whether Velopack just restarted this process after an update apply attempt (succeeded or failed).
@@ -53,6 +60,7 @@ internal static class Program
         // so AutoApplyOnStartup cannot kill the running Nomad and its active turns.
         LaunchSessionId = WindowsToast.SessionFromLaunch(args);
         IsDebugRun = args.Any(a => a.StartsWith("--dev-", StringComparison.Ordinal));
+        ShowDebugBanner = IsDebugRun && !args.Contains("--dev-no-banner");
         if (!IsDebugRun)
         {
             Instance = SingleInstance.Claim(LaunchSessionId);

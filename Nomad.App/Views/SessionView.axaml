@@ -2851,6 +2851,45 @@
                     </Flyout>
                   </FlyoutBase.AttachedFlyout>
                 </Button>
+                <!-- Default agent for new sessions, with the list in a menu of its own beside this one. -->
+                <Button Name="DefaultAgentRow" Theme="{StaticResource MenuItemButton}" Click="OnDefaultAgentRowClick">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Text="Default agent" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" Margin="12,0,4,0">
+                      <c:AgentLogo Size="13" Backend="{Binding DefaultBackend}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding DefaultBackendName}"
+                                 Classes="muted"
+                                 TextTrimming="CharacterEllipsis"
+                                 VerticalAlignment="Center" />
+                    </StackPanel>
+                    <c:Icon Grid.Column="2" Size="12" Data="{StaticResource IconChevronRight}" />
+                  </Grid>
+                  <FlyoutBase.AttachedFlyout>
+                    <Flyout Placement="LeftEdgeAlignedBottom" FlyoutPresenterClasses="menu">
+                      <StackPanel Width="300">
+                        <TextBlock Text="Default agent · new sessions" Classes="menuheader" />
+                        <ItemsControl ItemsSource="{Binding DefaultBackendOptions}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MenuOption">
+                              <Button Theme="{StaticResource MenuItemButton}" Click="OnDefaultBackendOptionClick" Padding="8,3">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                  <c:AgentLogo Size="14" Backend="{Binding Id}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                                  <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Label}" />
+                                    <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap"
+                                               FontSize="{DynamicResource UiFontSizeSmall}" FontWeight="Normal" Margin="0,1,0,0" />
+                                  </StackPanel>
+                                  <c:Icon Grid.Column="2" Size="13" Data="{StaticResource IconCheck}" Stroke="{DynamicResource CheckBrush}"
+                                          IsVisible="{Binding IsSelected}" VerticalAlignment="Top" Margin="8,1,0,0" />
+                                </Grid>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Flyout>
+                  </FlyoutBase.AttachedFlyout>
+                </Button>
               </StackPanel>
             </Flyout>
           </Button.Flyout>

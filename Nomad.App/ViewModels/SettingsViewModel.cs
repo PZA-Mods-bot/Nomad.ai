@@ -138,8 +138,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         CompactModelPicker = s.CompactModelPicker;
         AutoArchiveHoursText = Math.Max(1, s.AutoArchiveHours).ToString(System.Globalization.CultureInfo.InvariantCulture);
         IncludePrereleases = s.IncludePrereleases;
-        DefaultBackend = Backends.FirstOrDefault(b => b.Id == Nomad.Core.Agents.AgentBackends.Normalize(s.DefaultBackend)) ?? Backends[0];
         RefreshDefaultModels();
+        _ = LoadDefaultBackendCatalogIfNeededAsync(DefaultBackend.Id);
         DefaultMode = Catalog.Modes.FirstOrDefault(m => m.Id == s.DefaultPermissionMode) ?? Catalog.Modes[1];
         DefaultEffort = Catalog.Efforts.FirstOrDefault(e => e.Id == s.DefaultEffort) ?? Catalog.Efforts[0];
         RemoteControlByDefault = s.RemoteControlByDefault;
@@ -162,8 +162,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> UiFonts { get; }
 
     public IReadOnlyList<string> CodeFonts { get; }
-
-    public IReadOnlyList<Nomad.Core.Agents.AgentBackendInfo> Backends => Nomad.Core.Agents.AgentBackends.All;
 
     public ObservableCollection<ModelOption> DefaultModelChoices { get; } = [];
 
@@ -443,15 +441,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>All four coding agents with their CLI path, sign-in status, and browser subscription login.</summary>
     public IReadOnlyList<AgentAccountViewModel> AgentAccounts { get; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DefaultModelHint))]
-    public partial Nomad.Core.Agents.AgentBackendInfo DefaultBackend { get; set; }
+    /// <summary>
+    /// Current default agent for new sessions, configured from the model picker below the prompt bar.
+    /// </summary>
+    private Nomad.Core.Agents.AgentBackendInfo DefaultBackend =>
+        Nomad.Core.Agents.AgentBackends.All.FirstOrDefault(
+            b => b.Id == Nomad.Core.Agents.AgentBackends.Normalize(_main.Settings.DefaultBackend))
+        ?? Nomad.Core.Agents.AgentBackends.All[0];
 
     [ObservableProperty]
     public partial ModelOption? DefaultModel { get; set; }
 
     public string DefaultModelHint =>
-        $"Starting model for new {DefaultBackend?.Name ?? "agent"} sessions; each session can switch from the status row.";
+        $"Starting model for new {DefaultBackend.Name} sessions; each session can switch from the status row.";
 
     [ObservableProperty]
     public partial ModeOption DefaultMode { get; set; }
@@ -461,30 +463,17 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private bool _refreshingModels;
 
-    partial void OnDefaultBackendChanged(Nomad.Core.Agents.AgentBackendInfo value)
-    {
-        if (value is null)
-        {
-            return;
-        }
-
-        Apply(s => s.DefaultBackend = value.Id, appearance: false);
-        if (_loaded && ChatStyle) _main.ApplyMainBackend();
-        RefreshDefaultModels();
-        _ = LoadDefaultBackendCatalogIfNeededAsync(value.Id);
-    }
-
     private async Task LoadDefaultBackendCatalogIfNeededAsync(string backendId)
     {
         if (backendId == Nomad.Core.Agents.AgentBackends.Codex && CodexCatalog.Models.Count == 0)
         {
             await _main.LoadCodexCatalogAsync();
-            if (DefaultBackend?.Id == backendId) RefreshDefaultModels();
+            if (DefaultBackend.Id == backendId) RefreshDefaultModels();
         }
         else if (backendId == Nomad.Core.Agents.AgentBackends.OpenCode && OpenCodeCatalog.Models.Count == 0)
         {
             await _main.LoadOpenCodeCatalogAsync();
-            if (DefaultBackend?.Id == backendId) RefreshDefaultModels();
+            if (DefaultBackend.Id == backendId) RefreshDefaultModels();
         }
     }
 

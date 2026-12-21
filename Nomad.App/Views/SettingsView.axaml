@@ -1241,24 +1241,6 @@
 
               <Grid Classes="row" ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">
-                  <TextBlock Text="Default agent" Classes="rowlabel" />
-                  <TextBlock Text="Agent new sessions start on; each session can switch from the status row." Classes="rowhint" />
-                </StackPanel>
-                <ComboBox Grid.Column="1" ItemsSource="{Binding Backends}" SelectedItem="{Binding DefaultBackend}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="agents:AgentBackendInfo">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <c:AgentLogo Backend="{Binding Id}" Size="13" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </Grid>
-              <Border Classes="rowline" />
-
-              <Grid Classes="row" ColumnDefinitions="*,Auto">
-                <StackPanel VerticalAlignment="Center" Margin="0,12">
                   <TextBlock Text="Default model" Classes="rowlabel" />
                   <TextBlock Text="{Binding DefaultModelHint}" Classes="rowhint" />
                 </StackPanel>

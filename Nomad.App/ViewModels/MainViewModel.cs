@@ -1206,6 +1206,23 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Sets the default agent for new sessions, refreshes sidebar logo visibility, and updates open sessions.
+    /// </summary>
+    public void SetDefaultBackend(string id)
+    {
+        id = AgentBackends.Normalize(id);
+        if (AgentBackends.Normalize(Settings.DefaultBackend) == id) return;
+
+        Settings.DefaultBackend = id;
+        SaveSettings();
+        ApplyMainBackend();
+        foreach (var session in LiveSessions.Append(_draft).OfType<SessionViewModel>().Distinct())
+        {
+            session.OnDefaultBackendChanged();
+        }
+    }
+
     /// <summary>The new-session page, shown or kept aside: its text is saved for the next start.</summary>
     private SessionViewModel? DraftSession => Current.IsNew && Current.Items.Count == 0 ? Current : _draft;
 

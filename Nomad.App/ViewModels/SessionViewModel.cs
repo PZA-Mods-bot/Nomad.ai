@@ -76,6 +76,7 @@ public sealed partial class SessionViewModel : ObservableObject
     private string? _replaces;
     private UserMessageItem? _unseen;
     private bool _suppressModeSync;
+    private bool _backendPicked;
     private int _turnToolCount;
 
     public SessionViewModel(MainViewModel main, string? folder, string? backend = null)
@@ -87,6 +88,7 @@ public sealed partial class SessionViewModel : ObservableObject
         PermissionMode = DefaultMode();
         Effort = main.EffortFor(Model);
         IsRemoteControl = main.Settings.RemoteControlByDefault;
+        SyncDefaultBackendOptions();
         RebuildOptions();
         RefreshFolders();
         if (!IsOpenCode || OpenCodeServer.Current is not null) LoadCatalog();
@@ -838,6 +840,22 @@ public sealed partial class SessionViewModel : ObservableObject
     public IReadOnlyList<MenuOption> BackendOptions { get; } =
         [.. AgentBackends.All.Select(b => new MenuOption(b.Id, b.Name, b.Description))];
 
+    /// <summary>
+    /// The default-agent menu in the model picker: every backend, the default for new sessions checked.
+    /// </summary>
+    public IReadOnlyList<MenuOption> DefaultBackendOptions { get; } =
+        [.. AgentBackends.All.Select(b => new MenuOption(b.Id, b.Name, b.Description))];
+
+    /// <summary>
+    /// The default agent id for new sessions.
+    /// </summary>
+    public string DefaultBackend => AgentBackends.Normalize(_main.Settings.DefaultBackend);
+
+    /// <summary>
+    /// Display name of the default agent for new sessions.
+    /// </summary>
+    public string DefaultBackendName => AgentBackends.Name(DefaultBackend);
+
     /// <summary>The agent can be switched only before the first prompt; a session keeps the one it started on.</summary>
     public bool CanSwitchBackend => IsNew;
 
@@ -890,14 +908,48 @@ public sealed partial class SessionViewModel : ObservableObject
     private void SelectBackend(string id)
     {
         id = AgentBackends.Normalize(id);
-        if (!IsNew || Backend == id)
-        {
-            return;
-        }
+        if (!IsNew || Backend == id) return;
 
+        _backendPicked = true;
         Backend = id;
-        _main.Settings.DefaultBackend = id;
-        _main.SaveSettings();
+    }
+
+    /// <summary>
+    /// Picks the default agent for new sessions from the model picker, also switching this draft if still unstarted.
+    /// </summary>
+    [RelayCommand]
+    private void SelectDefaultBackend(string id)
+    {
+        id = AgentBackends.Normalize(id);
+        _main.SetDefaultBackend(id);
+        if (IsNew && Backend != id)
+        {
+            _backendPicked = false;
+            Backend = id;
+        }
+    }
+
+    /// <summary>
+    /// Refreshes the default-agent row and switches unpicked drafts to the new default.
+    /// </summary>
+    public void OnDefaultBackendChanged()
+    {
+        SyncDefaultBackendOptions();
+        OnPropertyChanged(nameof(DefaultBackend));
+        OnPropertyChanged(nameof(DefaultBackendName));
+        if (IsNew && !_backendPicked && Backend != DefaultBackend)
+        {
+            Backend = DefaultBackend;
+        }
+    }
+
+    /// <summary>
+    /// Marks the current default backend in <see cref="DefaultBackendOptions"/>.
+    /// </summary>
+    private void SyncDefaultBackendOptions()
+    {
+        var current = DefaultBackend;
+        foreach (var option in DefaultBackendOptions) option.IsSelected = option.Id == current;
     }
 
     /// <summary>Narrows OpenCode's model list (connected providers may offer hundreds).</summary>

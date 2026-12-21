@@ -121,50 +121,7 @@ public sealed partial class SessionViewModel : ObservableObject
     /// <summary>Fills the model and mode menus for the session's agent (OpenCode's models filtered by <see cref="ModelFilter"/>).</summary>
     public void RebuildOptions()
     {
-        ModelOptions.Clear();
-        if (IsOpenCode)
-        {
-            // The favorites first, in the order starred (the first four with their keys), then the rest by provider.
-            var query = ModelFilter.Trim();
-            var favorites = Favorites;
-            var matches = OpenCodeCatalog.Models.Where(m => query.Length == 0 || m.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || m.Id.Contains(query, StringComparison.OrdinalIgnoreCase) || m.ProviderName.Contains(query, StringComparison.OrdinalIgnoreCase));
-            foreach (var m in matches.OrderBy(m => FavoriteRank(favorites, m.Id)))
-            {
-                var rank = FavoriteRank(favorites, m.Id);
-                ModelOptions.Add(new MenuOption(m.Id, m.Name, m.ProviderName, rank < 4 ? rank + 1 : 0)
-                {
-                    CanFavorite = true,
-                    IsFavorite = rank < favorites.Count,
-                });
-            }
-        }
-        else if (IsCodex)
-        {
-            // A handful of models: listed as Codex orders them, the first four with their keys, as Claude's are.
-            var i = 0;
-            foreach (var m in CodexCatalog.Models)
-            {
-                i++;
-                ModelOptions.Add(new MenuOption(m.Id, m.Name, shortcut: i <= 4 ? i : 0));
-            }
-        }
-        else if (IsAntigravity)
-        {
-            foreach (var model in Catalog.AvailableAntigravityModels(_main.Settings.AntigravityModels))
-            {
-                ModelOptions.Add(new MenuOption(model.Id, model.DisplayName, shortcut: model.Shortcut));
-            }
-        }
-        else
-        {
-            foreach (var m in Catalog.Models)
-            {
-                ModelOptions.Add(new MenuOption(m.Id, m.DisplayName, shortcut: m.Shortcut));
-            }
-        }
-
-        FillOtherModels();
+        RebuildModels();
         ModeOptions.Clear();
         foreach (var m in Catalog.Modes)
         {
@@ -193,96 +150,123 @@ public sealed partial class SessionViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The model menu's second list: the Claude models the CLI offers besides the four (as it last listed them), none
-    /// for the other agents.
+    /// Build the model lists in favorite order. Starred Claude versions join the main list.
     /// </summary>
-    private void FillOtherModels()
+    private void RebuildModels()
     {
+        var favorites = Favorites;
+        var shortcuts = ShortcutModels;
+
+        ModelOptions.Clear();
         OtherModelOptions.Clear();
-        if (IsClaudeCode)
+
+        foreach (var option in AvailableModels().OrderBy(o => FavoriteRank(favorites, o.Id)))
         {
-            foreach (var m in _main.Settings.ClaudeModels)
-            {
-                OtherModelOptions.Add(new MenuOption(m.Id, m.Name));
-            }
+            UpdateModelOption(option, favorites, shortcuts);
+            if (IsClaudeCode && !option.IsFavorite && !Catalog.Models.Any(m => m.Id == option.Id))
+                OtherModelOptions.Add(option);
+            else
+                ModelOptions.Add(option);
         }
 
         OnPropertyChanged(nameof(HasOtherModels));
     }
 
     /// <summary>
-    /// The status row's chips: Claude's four models, or Codex's first four or OpenCode's first four favorites (it may
-    /// have hundreds of models), and the current model if it is none of them.
+    /// The active agent's advertised models, filtered by search for large OpenCode catalogs.
+    /// </summary>
+    private IEnumerable<MenuOption> AvailableModels()
+    {
+        if (IsOpenCode)
+        {
+            var query = ModelFilter.Trim();
+            return OpenCodeCatalog.Models
+                .Where(m => m.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || m.Id.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || m.ProviderName.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .Select(m => new MenuOption(m.Id, m.Name, m.ProviderName));
+        }
+
+        if (IsCodex) return CodexCatalog.Models.Select(m => new MenuOption(m.Id, m.Name));
+
+        if (IsAntigravity)
+            return Catalog.AvailableAntigravityModels(_main.Settings.AntigravityModels)
+                .Select(m => new MenuOption(m.Id, m.DisplayName));
+
+        return Catalog.Models.Select(m => new MenuOption(m.Id, m.DisplayName))
+            .Concat(_main.Settings.ClaudeModels.Select(m => new MenuOption(m.Id, m.Name)));
+    }
+
+    /// <summary>
+    /// Keep the selected model available even when it has no shortcut or is filtered out of the menu.
     /// </summary>
     private void FillChips()
     {
-        if (IsClaudeCode)
+        var options = ModelOptions.Concat(OtherModelOptions).ToList();
+        var chips = new List<MenuOption>();
+        foreach (var id in ShortcutModels)
         {
-            FillClaudeChips();
-            return;
+            var option = options.FirstOrDefault(o => string.Equals(o.Id, id, StringComparison.OrdinalIgnoreCase));
+            chips.Add(option ?? new MenuOption(id, Catalog.ModelName(id), OpenCodeCatalog.Find(id)?.ProviderName, chips.Count + 1));
         }
 
-        var ids = ShortcutModels.ToList();
-        if (!string.IsNullOrEmpty(Model) && !ids.Contains(Model, StringComparer.OrdinalIgnoreCase))
+        var current = options.FirstOrDefault(o => o.IsSelected);
+        if (current is not null && !chips.Contains(current)) chips.Add(current);
+        if (current is null && !string.IsNullOrEmpty(Model))
         {
-            ids.Add(Model);
+            var chip = chips.FirstOrDefault(o => string.Equals(o.Id, Model, StringComparison.OrdinalIgnoreCase));
+            if (chip is null) chips.Add(new MenuOption(Model, Catalog.ModelName(Model)) { IsSelected = true });
+            else chip.IsSelected = true;
         }
 
-        // The same chips (a model switch among them): only the selection moves, so the chips animate as Claude's do.
-        if (ids.SequenceEqual(ChipModelOptions.Select(o => o.Id), StringComparer.OrdinalIgnoreCase))
-        {
-            foreach (var o in ChipModelOptions)
-            {
-                o.IsSelected = string.Equals(o.Id, Model, StringComparison.OrdinalIgnoreCase);
-            }
-
-            return;
-        }
+        if (chips.SequenceEqual(ChipModelOptions)) return;
 
         ChipModelOptions.Clear();
-        for (var i = 0; i < ids.Count; i++)
+        foreach (var chip in chips) ChipModelOptions.Add(chip);
+    }
+
+    /// <summary>
+    /// Ignore stale favorites if an agent no longer offers the model. OpenCode search never filters shortcuts.
+    /// </summary>
+    private IReadOnlyList<string> Favorites
+    {
+        get
         {
-            ChipModelOptions.Add(new MenuOption(ids[i], Catalog.ModelName(ids[i]), OpenCodeCatalog.Find(ids[i])?.ProviderName, i < 4 && i < ShortcutModels.Count ? i + 1 : 0)
-            {
-                IsSelected = string.Equals(ids[i], Model, StringComparison.OrdinalIgnoreCase),
-            });
+            var saved = _main.Settings.FavoritesFor(Backend);
+            if (IsOpenCode || saved.Count == 0) return saved;
+
+            var available = AvailableModels().Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return saved.Where(available.Contains).ToList();
         }
     }
 
     /// <summary>
-    /// Claude's chips: the menu's four (the same options, so a switch among them only moves the selection), and the
-    /// current model after them when it is one of the others.
+    /// Unstarred models follow the favorites in the agent's own order.
     /// </summary>
-    private void FillClaudeChips()
+    private static int FavoriteRank(IReadOnlyList<string> favorites, string id)
     {
-        var chips = ModelOptions.Concat(OtherModelOptions.Where(o => o.IsSelected)).ToList();
-        if (chips.SequenceEqual(ChipModelOptions)) return;
-
-        ChipModelOptions.Clear();
-        foreach (var o in chips)
+        for (var i = 0; i < favorites.Count; i++)
         {
-            ChipModelOptions.Add(o);
+            if (string.Equals(favorites[i], id, StringComparison.OrdinalIgnoreCase)) return i;
+        }
+
+        return int.MaxValue;
+    }
+
+    /// <summary>
+    /// The first four favorites get the keyboard shortcuts. With no stars keep the agent's default bar.
+    /// </summary>
+    public IReadOnlyList<string> ShortcutModels
+    {
+        get
+        {
+            var favorites = Favorites;
+            if (favorites.Count > 0 || IsOpenCode) return [.. favorites.Take(4)];
+
+            if (IsClaudeCode) return [.. Catalog.Models.Select(m => m.Id)];
+            return [.. AvailableModels().Take(4).Select(m => m.Id)];
         }
     }
-
-    /// <summary>The starred OpenCode models, in the order starred.</summary>
-    private List<string> Favorites => _main.Settings.OpenCodeFavorites;
-
-    /// <summary>Where a model sits among the favorites, or past them all when it is not one.</summary>
-    private static int FavoriteRank(List<string> favorites, string id)
-    {
-        var index = favorites.FindIndex(f => string.Equals(f, id, StringComparison.OrdinalIgnoreCase));
-        return index >= 0 ? index : int.MaxValue;
-    }
-
-    /// <summary>The models Ctrl+Shift+1…4 and F1…F4 pick: Claude's four, Codex's first four, or OpenCode's first four favorites.</summary>
-    public IReadOnlyList<string> ShortcutModels => Backend switch
-    {
-        AgentBackends.OpenCode => [.. Favorites.Take(4)],
-        AgentBackends.Codex => [.. CodexCatalog.Models.Take(4).Select(m => m.Id)],
-        AgentBackends.Antigravity => [.. Catalog.AvailableAntigravityModels(_main.Settings.AntigravityModels).Select(m => m.Id)],
-        _ => [.. Catalog.Models.Select(m => m.Id)],
-    };
 
     /// <summary>Ctrl+Shift+N / FN: the model it picks, if there is one.</summary>
     public void SelectShortcutModel(int index)
@@ -293,32 +277,35 @@ public sealed partial class SessionViewModel : ObservableObject
         }
     }
 
-    /// <summary>The star on an OpenCode model's row.</summary>
+    /// <summary>
+    /// Star or unstar a model for this agent.
+    /// </summary>
     [RelayCommand]
-    private void ToggleFavorite(string id) => _main.ToggleOpenCodeFavorite(id);
+    private void ToggleFavorite(string id) => _main.ToggleModelFavorite(Backend, id);
 
     /// <summary>
-    /// A model was starred or unstarred (here or in another session): the stars and key hints change in place, so the
-    /// open menu doesn't reorder under the pointer; the order follows the next time the list is built.
+    /// Refresh stars in place so the menu only reorders when reopened.
     /// </summary>
-    public void OnOpenCodeFavoritesChanged()
+    public void OnModelFavoritesChanged()
     {
-        if (!IsOpenCode)
-        {
-            return;
-        }
-
         var favorites = Favorites;
-        foreach (var o in ModelOptions)
-        {
-            var rank = FavoriteRank(favorites, o.Id);
-            o.IsFavorite = rank < favorites.Count;
-            o.ShortcutText = MenuOption.ShortcutFor(rank < 4 ? rank + 1 : 0);
-        }
+        var shortcuts = ShortcutModels;
+        foreach (var option in ModelOptions.Concat(OtherModelOptions))
+            UpdateModelOption(option, favorites, shortcuts);
 
         FillChips();
         OnPropertyChanged(nameof(CompactModelPicker));
         OnPropertyChanged(nameof(ShowMenuEffort));
+    }
+
+    /// <summary>
+    /// Keep each star and key hint consistent with the models on the status row.
+    /// </summary>
+    private static void UpdateModelOption(MenuOption option, IReadOnlyList<string> favorites, IReadOnlyList<string> shortcuts)
+    {
+        option.IsFavorite = FavoriteRank(favorites, option.Id) < favorites.Count;
+        var index = FavoriteRank(shortcuts, option.Id);
+        option.ShortcutText = MenuOption.ShortcutFor(index < 4 ? index + 1 : 0);
     }
 
     public ObservableCollection<TranscriptItem> Items { get; } = [];
@@ -1018,7 +1005,7 @@ public sealed partial class SessionViewModel : ObservableObject
     };
 
     /// <summary>
-    /// The model menu's "Other models": Claude's newer and older versions besides the four (<see cref="FillOtherModels"/>).
+    /// The model menu's "Other models": Claude's newer and older versions besides the four.
     /// </summary>
     public ObservableCollection<MenuOption> OtherModelOptions { get; } = [];
 
@@ -1179,21 +1166,24 @@ public sealed partial class SessionViewModel : ObservableObject
 
     partial void OnFolderFilterChanged(string value) => RefreshFolders();
 
+    /// <summary>
+    /// Claude's standard ids may carry dates. Additional versions allow only a context suffix so a shorter version cannot match a longer one.
+    /// </summary>
+    private bool IsSelectedModel(string id)
+    {
+        if (string.Equals(id, Model, StringComparison.OrdinalIgnoreCase)) return true;
+        if (!IsClaudeCode || Model is null) return false;
+        if (Model.StartsWith(id + "[", StringComparison.OrdinalIgnoreCase)) return true;
+
+        return Catalog.Models.Any(m => m.Id == id) && Model.StartsWith(id, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Keep menu checkmarks and the model bar in sync with the current session.
+    /// </summary>
     private void SyncOptions()
     {
-        foreach (var o in ModelOptions)
-        {
-            // Claude's ids may carry a suffix ("[1m]", a date); OpenCode's must match whole ("opus-5" is not "opus-5-5").
-            o.IsSelected = string.Equals(o.Id, Model, StringComparison.OrdinalIgnoreCase)
-                || (IsClaudeCode && (Model?.StartsWith(o.Id, StringComparison.OrdinalIgnoreCase) ?? false));
-        }
-
-        // Whole ids, or with "[1m]": "claude-opus-5" must not light up for "claude-opus-5-5".
-        foreach (var o in OtherModelOptions)
-        {
-            o.IsSelected = string.Equals(o.Id, Model, StringComparison.OrdinalIgnoreCase)
-                || (Model?.StartsWith(o.Id + "[", StringComparison.OrdinalIgnoreCase) ?? false);
-        }
+        foreach (var option in ModelOptions.Concat(OtherModelOptions)) option.IsSelected = IsSelectedModel(option.Id);
 
         foreach (var o in ModeOptions)
         {
@@ -2396,7 +2386,9 @@ public sealed partial class SessionViewModel : ObservableObject
 
     public void OnFileTreeSideChanged() => OnPropertyChanged(nameof(FileTreeOnRight));
 
-    /// <summary>Only the current model's chip, the effort slider in the menu: a setting, and so for OpenCode until a model is starred.</summary>
+    /// <summary>
+    /// Show only the current model when compact mode is enabled or OpenCode has no starred models.
+    /// </summary>
     public bool CompactModelPicker => _main.CompactModelPicker || (IsOpenCode && Favorites.Count == 0);
 
     public void OnCompactModelPickerChanged()

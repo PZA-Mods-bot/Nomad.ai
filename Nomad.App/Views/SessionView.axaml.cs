@@ -72,9 +72,9 @@ public partial class SessionView : UserControl
             // Models starred or unstarred since it was last open move to (or from) the top now, not under the pointer.
             ((PopupFlyoutBase)models).Opening += (_, _) =>
             {
-                if (Vm is { IsOpenCode: true } vm)
+                if (Vm is { } vm)
                 {
-                    vm.LoadCatalog();
+                    if (vm.IsOpenCode) vm.LoadCatalog();
                     vm.RebuildOptions();
                 }
             };
@@ -860,7 +860,7 @@ public partial class SessionView : UserControl
                 e.Handled = true;
                 break;
 
-            // Ctrl+Shift+1…4: the model, on OpenCode a favorite (Ctrl+1…9 alone opens a session from the sidebar).
+            // Ctrl+Shift+1…4: a favorite or default model (Ctrl+1…9 alone opens a session from the sidebar).
             case >= Key.D1 and <= Key.D4 when e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && vm.ShortcutModels.Count > 0:
                 vm.SelectShortcutModel(e.Key - Key.D1);
                 e.Handled = true;
@@ -1274,7 +1274,7 @@ public partial class SessionView : UserControl
         HideMenus();
     }
 
-    /// <summary>The star on an OpenCode model's row: (un)favorites it, and the menu stays open.</summary>
+    /// <summary>The star on a model's row: (un)favorites it, and the menu stays open.</summary>
     private void OnFavoriteClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: MenuOption option })
@@ -1286,14 +1286,9 @@ public partial class SessionView : UserControl
     }
 
     /// <summary>
-    /// Open the existing picker from the Chat prompt.
+    /// Anchor the picker to the status row in both layouts.
     /// </summary>
-    private void OnChatModelClick(object? sender, RoutedEventArgs e) => ShowModelMenu();
-
-    /// <summary>
-    /// Align the Chat menu with the outer prompt edge so it clears the text and send button.
-    /// </summary>
-    private void ShowModelMenu() => ModelChip.Flyout?.ShowAt(ChatModel.IsVisible ? ComposerBar : ModelChip);
+    private void ShowModelMenu() => ModelChip.Flyout?.ShowAt(ModelChip);
 
     /// <summary>A status-row model chip: picks that model, or opens the full picker when it is already the one.</summary>
     private void OnModelChipClick(object? sender, RoutedEventArgs e)
@@ -1316,7 +1311,7 @@ public partial class SessionView : UserControl
     {
         if (sender is Control { DataContext: MenuOption option } chip)
         {
-            // OpenCode's current model when it is not a favorite: no key, so its name and provider instead.
+            // A model outside the first four has no key. Show its name and provider.
             if (option.ShortcutText.Length == 0)
             {
                 ToolTip.SetTip(chip, option.HasDescription ? $"{option.Label} · {option.Description}" : option.Label);

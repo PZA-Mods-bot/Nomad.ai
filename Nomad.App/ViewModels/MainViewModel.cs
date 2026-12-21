@@ -1841,24 +1841,17 @@ public sealed partial class MainViewModel : ObservableObject
 
     private Task? _openCodeCatalog;
 
-    /// <summary>Stars or unstars an OpenCode model; every open session's chips and shortcuts follow.</summary>
-    public void ToggleOpenCodeFavorite(string model)
+    /// <summary>
+    /// Update the model bar and shortcuts in each session using this agent.
+    /// </summary>
+    public void ToggleModelFavorite(string backend, string model)
     {
-        var favorites = Settings.OpenCodeFavorites;
-        var index = favorites.FindIndex(f => string.Equals(f, model, StringComparison.OrdinalIgnoreCase));
-        if (index >= 0)
-        {
-            favorites.RemoveAt(index);
-        }
-        else
-        {
-            favorites.Add(model);
-        }
-
+        Settings.ToggleModelFavorite(backend, model);
         SaveSettings();
+
         foreach (var session in _open.Values.Append(Current).Append(_draft).OfType<SessionViewModel>().Distinct())
         {
-            session.OnOpenCodeFavoritesChanged();
+            if (session.Backend == backend) session.OnModelFavoritesChanged();
         }
     }
 

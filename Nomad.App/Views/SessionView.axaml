@@ -59,6 +59,33 @@
     <DataTemplate x:Key="DashboardChoiceTemplate" x:DataType="vm:UsageDashboardCard">
       <TextBlock Text="{Binding Name}" />
     </DataTemplate>
+    <DataTemplate x:Key="ModelOptionTemplate" x:DataType="vm:MenuOption">
+      <Button Theme="{StaticResource MenuItemButton}" Classes="modelrow" Classes.current="{Binding IsSelected}"
+              Click="OnModelOptionClick">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+          <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Column="1" Text="{Binding Description}" IsVisible="{Binding HasDescription}" Classes="muted"
+                     FontSize="{DynamicResource UiFontSizeSmall}" VerticalAlignment="Center" Margin="10,0,0,0" />
+          <c:Icon Grid.Column="2" Size="13" Data="{StaticResource IconCheck}" Stroke="{DynamicResource CheckBrush}" IsVisible="{Binding IsSelected}" Margin="6,0,0,0" />
+          <TextBlock Grid.Column="2" Text="{Binding ShortcutText}" Classes="hint" IsVisible="{Binding ShowShortcut}" Margin="6,0,3,0" />
+          <!-- Keep the menu open when toggling a favorite. -->
+          <Button Grid.Column="3"
+                  Theme="{StaticResource FlatButton}"
+                  Classes="favstar"
+                  Classes.on="{Binding IsFavorite}"
+                  Click="OnFavoriteClick"
+                  Background="Transparent"
+                  Padding="3,0"
+                  Margin="4,-2,-4,-2"
+                  ToolTip.Tip="Toggle favorite · First four get Ctrl+Shift+1–4">
+            <Panel Width="14" Height="14">
+              <c:Icon Classes="starline" Size="14" Data="{StaticResource IconStar}" StrokeThickness="1.2" />
+              <c:Icon Classes="starfill" Size="14" Data="{StaticResource IconStar}" IsFilled="True" Stroke="{DynamicResource AccentBrush}" />
+            </Panel>
+          </Button>
+        </Grid>
+      </Button>
+    </DataTemplate>
   </UserControl.Resources>
 
   <UserControl.Styles>
@@ -105,7 +132,7 @@
     </Style>
 
     <!-- A narrow window keeps only the current model's chip (the picker still has them all). -->
-    <Style Selector="Grid.narrow Button.modelchip:not(.selected)">
+    <Style Selector="c|SessionLayout:not(.chat) Grid.narrow Button.modelchip:not(.selected), c|SessionLayout.chat Grid.short Button.modelchip:not(.selected)">
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <!-- Narrower still (the side panel open on a small window): the branch chip and the effort slider lose their words. -->
@@ -152,9 +179,9 @@
       <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
 
-    <!-- The star on OpenCode's model rows: faint until the row is hovered, always there once starred; it fills in. -->
+    <!-- The star on model rows: faint until the row is hovered, always there once starred; it fills in. -->
     <Style Selector="Button.favstar">
-      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Opacity" Value="0.55" />
       <Setter Property="Transitions">
         <Transitions>
           <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="CubicEaseOut" />
@@ -604,9 +631,6 @@
     <Style Selector="c|SessionLayout.chat.new Button#SendButton">
       <Setter Property="IsVisible" Value="True" />
     </Style>
-    <Style Selector="c|SessionLayout.chat Grid#StatusRow">
-      <Setter Property="HorizontalAlignment" Value="Center" />
-    </Style>
     <Style Selector="c|SessionLayout.chat TextBlock#FolderLabel">
       <Setter Property="MaxWidth" Value="130" />
     </Style>
@@ -616,7 +640,7 @@
     <Style Selector="c|SessionLayout.chat TextBlock#BranchLabel">
       <Setter Property="MaxWidth" Value="100" />
     </Style>
-    <!-- In Chat the model is in the prompt, leaving the effort control within reach below it. -->
+    <!-- A few color cues distinguish the project controls. -->
     <Style Selector="c|SessionLayout.chat Button#FolderChip c|Icon">
       <Setter Property="Stroke" Value="{DynamicResource ChatFolderBrush}" />
     </Style>
@@ -637,14 +661,15 @@
         </Transitions>
       </Setter>
     </Style>
-    <Style Selector="c|SessionLayout.chat.stacked Grid#StatusRow">
+    <Style Selector="c|SessionLayout.chat Grid#StatusRow.stacked">
       <Setter Property="Height" Value="72" />
     </Style>
-    <Style Selector="c|SessionLayout.chat.stacked StackPanel.modelstrip">
+    <Style Selector="c|SessionLayout.chat Grid.stacked StackPanel.modelstrip">
       <Setter Property="Grid.Row" Value="1" />
       <Setter Property="Grid.Column" Value="0" />
       <Setter Property="Grid.ColumnSpan" Value="6" />
-      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Margin" Value="0,0,0,7" />
     </Style>
     <Style Selector="c|FillSlider#EffortSlider">
       <Setter Property="Width" Value="168" />
@@ -655,47 +680,56 @@
       <Setter Property="KnobBrush" Value="{DynamicResource AccentKnobBrush}" />
     </Style>
     <Style Selector="c|SessionLayout.chat c|FillSlider#EffortSlider">
+      <Setter Property="Width" Value="144" />
       <Setter Property="Thickness" Value="18" />
       <Setter Property="RoundStops" Value="True" />
       <Setter Property="TickBrush" Value="#55FFFFFF" />
       <Setter Property="TrackBrush" Value="#404040" />
-      <Setter Property="FillBrush" Value="#0888F7" />
+      <Setter Property="FillBrush" Value="{DynamicResource ChatEffortBrush}" />
       <Setter Property="KnobBrush" Value="White" />
     </Style>
-    <Style Selector="c|SessionLayout.chat.mini c|FillSlider#EffortSlider">
+    <Style Selector="c|SessionLayout.chat StackPanel.modelstrip.compact c|FillSlider#EffortSlider">
+      <Setter Property="Width" Value="120" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Grid.tiny c|FillSlider#EffortSlider">
       <Setter Property="Width" Value="108" />
     </Style>
-    <Style Selector="c|SessionLayout.chat TextBlock.effortlabel">
+    <Style Selector="c|SessionLayout.chat StackPanel.modelstrip:not(.compact) ItemsControl[ItemCount=4] Button.modelchip">
+      <Setter Property="MaxWidth" Value="116" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat StackPanel.modelstrip:not(.compact) ItemsControl[ItemCount=5] Button.modelchip">
+      <Setter Property="MaxWidth" Value="92" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat Grid.tiny Button.modelchip.selected">
+      <Setter Property="MaxWidth" Value="84" />
+    </Style>
+    <Style Selector="TextBlock.effortlabel">
+      <Setter Property="Width" Value="72" />
+    </Style>
+    <Style Selector="c|SessionLayout.chat:not(.mini) TextBlock.effortlabel">
+      <Setter Property="Width" Value="62" />
       <Setter Property="IsVisible" Value="True" />
-      <Setter Property="Foreground" Value="#8DCBFF" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+      <Setter Property="FontWeight" Value="Normal" />
     </Style>
     <Style Selector="StackPanel.chatpicker Button.modelrow">
-      <Setter Property="MinHeight" Value="32" />
-      <Setter Property="CornerRadius" Value="7" />
-      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="MinHeight" Value="27" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="8,2" />
     </Style>
     <Style Selector="StackPanel.chatpicker Button.modelrow.current">
-      <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+      <Setter Property="Background" Value="{DynamicResource BgSelectedBrush}" />
     </Style>
     <Style Selector="StackPanel.chatpicker TextBlock.hint">
-      <Setter Property="Background" Value="{DynamicResource BgHoverBrush}" />
-      <Setter Property="Padding" Value="5,1" />
+      <Setter Property="FontSize" Value="{DynamicResource UiFontSizeTiny}" />
     </Style>
     <Style Selector="StackPanel.chatpicker Button#ModeRow">
-      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="MinHeight" Value="28" />
     </Style>
     <Style Selector="c|SessionLayout.chat.small TextBlock#FolderLabel">
       <Setter Property="MaxWidth" Value="70" />
     </Style>
-    <Style Selector="TextBlock#InlineModel">
-      <Setter Property="MaxWidth" Value="125" />
-    </Style>
-    <Style Selector="c|SessionLayout.chat.small TextBlock#InlineModel">
-      <Setter Property="MaxWidth" Value="78" />
-    </Style>
-    <Style Selector="c|SessionLayout.chat.mini TextBlock#InlineModel,
-                     c|SessionLayout.chat.mini TextBlock#FolderLabel, c|SessionLayout.chat.small StackPanel.ahead TextBlock">
+    <Style Selector="c|SessionLayout.chat.mini TextBlock#FolderLabel, c|SessionLayout.chat.small StackPanel.ahead TextBlock">
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="c|SessionLayout.chat Button#SendButton">
@@ -2332,13 +2366,6 @@
 
           <!-- While Claude works, Send queues the prompt and Stop sits beside it. -->
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="0,7,8,7" VerticalAlignment="Top">
-            <Button Name="ChatModel" Theme="{StaticResource ChipButton}" IsVisible="{DynamicResource ChatStyle}"
-                    Click="OnChatModelClick" ToolTip.Tip="Models and permissions">
-              <StackPanel Orientation="Horizontal" Spacing="5">
-                <TextBlock Name="InlineModel" Classes="status" Text="{Binding ModelName}" TextTrimming="CharacterEllipsis" />
-                <c:Icon Size="11" Data="{StaticResource IconChevronDown}" />
-              </StackPanel>
-            </Button>
             <!-- A suggested prompt is showing as ghost text: how to take it. -->
             <Border Classes="keyhint" IsVisible="{Binding HasSuggestion}" VerticalAlignment="Center" Height="20" Padding="6,0" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" ToolTip.Tip="Tab, → or a right-click puts the suggestion in; Esc dismisses it">
               <TextBlock Text="Tab" Classes="muted" FontSize="{DynamicResource UiFontSizeTiny}" VerticalAlignment="Center" />
@@ -2377,7 +2404,7 @@
     </StackPanel>
 
     <!-- Status row -->
-    <Grid Grid.Row="3"
+    <c:SessionStatusRow Grid.Row="3"
           Name="StatusRow"
           RowDefinitions="*,Auto"
           Margin="32,0"
@@ -2627,7 +2654,7 @@
           </Button.Flyout>
         </Button>
 
-        <ItemsControl ItemsSource="{Binding ChipModelOptions}" IsVisible="{DynamicResource ClassicStyle}">
+        <ItemsControl ItemsSource="{Binding ChipModelOptions}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <StackPanel Orientation="Horizontal" />
@@ -2655,16 +2682,16 @@
                         Value="{Binding EffortPosition}"
                         VerticalAlignment="Center" />
           <!-- Fixed width (fits "Extra high"), so the row doesn't shift while dragging. -->
-          <TextBlock Text="{Binding EffortLabel}" Classes="status muted effortlabel" Width="72" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding EffortLabel}" Classes="status muted effortlabel" VerticalAlignment="Center" />
         </StackPanel>
 
-        <Button Name="ModelChip" IsVisible="{DynamicResource ClassicStyle}" Theme="{StaticResource ChipButton}" ToolTip.Tip="All models and fast mode">
+        <Button Name="ModelChip" Theme="{StaticResource ChipButton}" ToolTip.Tip="All models and fast mode">
           <c:Icon Size="12" Data="{StaticResource IconChevronDown}" />
           <Button.Flyout>
             <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="menu">
-              <StackPanel Width="{Binding ModelMenuWidth}" Classes.chatpicker="{Binding #ChatModel.IsVisible}">
+              <StackPanel Width="{Binding ModelMenuWidth}" Classes.chatpicker="{DynamicResource ChatStyle}">
                 <TextBlock Text="Model · this session" Classes="menuheader" IsVisible="{DynamicResource ClassicStyle}" />
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="10,8,8,10" IsVisible="{DynamicResource ChatStyle}">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,5,8,6" IsVisible="{DynamicResource ChatStyle}">
                   <c:AgentLogo Size="16" Backend="{Binding Backend}" />
                   <TextBlock Text="{Binding BackendName}" FontWeight="SemiBold" />
                   <TextBlock Text="Models" Classes="muted" />
@@ -2679,81 +2706,34 @@
                            FontSize="{DynamicResource UiFontSizeSmall}" Margin="8,2,8,6" />
                 <ScrollViewer MaxHeight="360" HorizontalScrollBarVisibility="Disabled">
                   <StackPanel>
-                    <ItemsControl ItemsSource="{Binding ModelOptions}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:MenuOption">
-                          <Button Theme="{StaticResource MenuItemButton}" Classes="modelrow" Classes.current="{Binding IsSelected}"
-                                  Click="OnModelOptionClick">
-                            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Grid.Column="1" Text="{Binding Description}" IsVisible="{Binding HasDescription}" Classes="muted"
-                                         FontSize="{DynamicResource UiFontSizeSmall}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                              <c:Icon Grid.Column="2" Size="13" Data="{StaticResource IconCheck}" Stroke="{DynamicResource CheckBrush}" IsVisible="{Binding IsSelected}" Margin="6,0,0,0" />
-                              <TextBlock Grid.Column="2" Text="{Binding ShortcutText}" Classes="hint" IsVisible="{Binding ShowShortcut}" Margin="6,0,3,0" />
-                              <!-- OpenCode: the star makes it a favorite (a status-row chip; the first four get Ctrl+Shift+1…4 and F1…F4). -->
-                              <Button Grid.Column="3"
-                                      Theme="{StaticResource FlatButton}"
-                                      Classes="favstar"
-                                      Classes.on="{Binding IsFavorite}"
-                                      IsVisible="{Binding CanFavorite}"
-                                      Click="OnFavoriteClick"
-                                      Background="Transparent"
-                                      Padding="3,0"
-                                      Margin="4,-2,-4,-2"
-                                      ToolTip.Tip="Favorite: a chip on the status row, and the first four get Ctrl+Shift+1…4">
-                                <Panel Width="14" Height="14">
-                                  <c:Icon Classes="starline" Size="14" Data="{StaticResource IconStar}" StrokeThickness="1.2" />
-                                  <c:Icon Classes="starfill" Size="14" Data="{StaticResource IconStar}" IsFilled="True" Stroke="{DynamicResource AccentBrush}" />
-                                </Panel>
-                              </Button>
-                            </Grid>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <!-- Claude: the CLI's newer and older versions besides the four, under them so the four keep their place. -->
+                    <ItemsControl ItemsSource="{Binding ModelOptions}" ItemTemplate="{StaticResource ModelOptionTemplate}" />
+                    <!-- Additional Claude versions move to the main list when starred. -->
                     <StackPanel IsVisible="{Binding HasOtherModels}">
                       <Border Classes="rule" />
                       <TextBlock Text="Other models" Classes="menuheader" />
-                      <ItemsControl ItemsSource="{Binding OtherModelOptions}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:MenuOption">
-                            <Button Theme="{StaticResource MenuItemButton}" Classes="modelrow" Classes.current="{Binding IsSelected}"
-                                    Click="OnModelOptionClick">
-                              <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                <c:Icon Grid.Column="1" Size="13" Data="{StaticResource IconCheck}" Stroke="{DynamicResource CheckBrush}" IsVisible="{Binding IsSelected}" Margin="6,0,0,0" />
-                              </Grid>
-                            </Button>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
+                      <ItemsControl ItemsSource="{Binding OtherModelOptions}" ItemTemplate="{StaticResource ModelOptionTemplate}" />
                     </StackPanel>
                   </StackPanel>
                 </ScrollViewer>
-                <!-- The compact picker has no slider on the status row; it is here instead. -->
-                <StackPanel>
-                  <StackPanel.IsVisible>
-                    <MultiBinding Converter="{x:Static BoolConverters.And}">
-                      <Binding Path="ShowMenuEffort" />
-                      <Binding ElementName="ModelChip" Path="IsVisible" />
-                    </MultiBinding>
-                  </StackPanel.IsVisible>
-                  <Border Classes="rule" />
-                  <TextBlock Text="Effort" Classes="menuheader" />
-                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,2,8,4">
-                    <c:FillSlider Name="MenuEffortSlider"
-                                  Width="150" Height="24"
-                                  Thickness="16"
-                                  TickBrush="{DynamicResource SliderTickBrush}"
-                                  Maximum="{Binding EffortMaximum}"
-                                  Value="{Binding EffortPosition}"
-                                  TrackBrush="{DynamicResource BarTrackBrush}"
-                                  FillBrush="{DynamicResource AccentBrush}"
-                                  KnobBrush="{DynamicResource AccentKnobBrush}"
-                                  VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding EffortLabel}" Classes="status muted" VerticalAlignment="Center" />
-                  </StackPanel>
+                <!-- Classic compact mode moves effort into the picker. -->
+                <StackPanel IsVisible="{DynamicResource ClassicStyle}">
+                  <StackPanel IsVisible="{Binding ShowMenuEffort}">
+                    <Border Classes="rule" />
+                    <TextBlock Text="Effort" Classes="menuheader" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,2,8,4">
+                      <c:FillSlider Name="MenuEffortSlider"
+                                    Width="150" Height="24"
+                                    Thickness="16"
+                                    TickBrush="{DynamicResource SliderTickBrush}"
+                                    Maximum="{Binding EffortMaximum}"
+                                    Value="{Binding EffortPosition}"
+                                    TrackBrush="{DynamicResource BarTrackBrush}"
+                                    FillBrush="{DynamicResource AccentBrush}"
+                                    KnobBrush="{DynamicResource AccentKnobBrush}"
+                                    VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding EffortLabel}" Classes="status muted" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
                 </StackPanel>
                 <StackPanel IsVisible="{Binding IsClaudeCode}">
                   <Border Classes="rule" />
@@ -2920,7 +2900,7 @@
           </Flyout>
         </Button.Flyout>
       </Button>
-    </Grid>
+    </c:SessionStatusRow>
 
     <!-- The whip (an easter egg, a setting, off by default): hangs in the left margin, over everything but takes the mouse
          only where it hangs. Dragged off its peg and cracked, it tells the agent to work faster. -->

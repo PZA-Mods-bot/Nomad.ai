@@ -485,19 +485,19 @@
               <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
             <Style Selector="Border.chat TextBlock.sessiontitle, Border.chat TextBlock.navlabel">
-              <Setter Property="LetterSpacing" Value="-0.55" />
-              <Setter Property="FontSize" Value="{DynamicResource UiFontSizeLarge}" />
-              <Setter Property="FontWeight" Value="Medium" />
+              <Setter Property="LetterSpacing" Value="-0.3" />
+              <Setter Property="FontSize" Value="{DynamicResource UiFontSize}" />
+              <Setter Property="FontWeight" Value="Normal" />
             </Style>
             <Style Selector="Border.chat Button.sessionrow:not(.selected):not(:pointerover)">
               <Setter Property="Foreground" Value="#CACACA" />
             </Style>
             <Style Selector="Border.chat Button.sessionrow.selected TextBlock.sessiontitle">
-              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="FontWeight" Value="Medium" />
             </Style>
             <Style Selector="Border.chat TextBlock.sectiontitle, Border.chat TextBlock.grouptitle">
-              <Setter Property="FontSize" Value="{DynamicResource UiFontSize}" />
-              <Setter Property="FontWeight" Value="Bold" />
+              <Setter Property="FontSize" Value="{DynamicResource UiFontSizeSmall}" />
+              <Setter Property="FontWeight" Value="SemiBold" />
               <Setter Property="Foreground" Value="#919191" />
             </Style>
             <Style Selector="TextBlock.grouptitle">
@@ -505,8 +505,8 @@
               <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
             </Style>
             <Style Selector="Border.chat TextBox#SidebarSearch">
-              <Setter Property="FontSize" Value="{DynamicResource UiFontSizeLarge}" />
-              <Setter Property="FontWeight" Value="Medium" />
+              <Setter Property="FontSize" Value="{DynamicResource UiFontSize}" />
+              <Setter Property="FontWeight" Value="Normal" />
             </Style>
             <Style Selector="Border.chat c|Icon#SidebarSearchIcon">
               <Setter Property="Size" Value="16" />
@@ -1360,9 +1360,10 @@
         </Grid>
         </Border>
 
-        <Border Grid.Row="1" Background="{DynamicResource BgMainBrush}" ClipToBounds="True"
-                BorderBrush="{DynamicResource BorderDividerBrush}" BorderThickness="{DynamicResource WorkspaceEdge}"
+        <!-- Concentric surfaces keep the one-pixel top and left edges continuous around the corner. -->
+        <Border Grid.Row="1" Background="{DynamicResource BorderDividerBrush}" Padding="{DynamicResource WorkspaceEdge}"
                 CornerRadius="{DynamicResource WorkspaceCorner}">
+        <Border Background="{DynamicResource BgMainBrush}" ClipToBounds="True" CornerRadius="{DynamicResource WorkspaceInnerCorner}">
         <Grid ColumnDefinitions="*,Auto">
           <!-- The session, or the pull requests and issues page in its place: they crossfade. -->
           <Panel>
@@ -1418,6 +1419,7 @@
             <Border HorizontalAlignment="Left" Margin="3,0,0,0" />
           </Border>
         </Grid>
+        </Border>
         </Border>
       </Grid>
     </Grid>

@@ -8,6 +8,38 @@ namespace Nomad.Core.Tests;
 public sealed class ChatStyleTests
 {
     /// <summary>
+    /// Agent favorites stay independent and preserve their shortcut order across launches.
+    /// </summary>
+    [Fact]
+    public void FavoritesRoundTripAlongsideExistingOpenCodeStars()
+    {
+        var path = Path.GetTempFileName();
+
+        try
+        {
+            File.WriteAllText(path, """{"openCodeFavorites":["provider/model"]}""");
+            var settings = SettingsStore.Load(path);
+            settings.ToggleModelFavorite("codex", "one");
+            settings.ToggleModelFavorite("codex", "two");
+            settings.ToggleModelFavorite("codex", "ONE");
+            settings.ToggleModelFavorite("codex", "three");
+            settings.ToggleModelFavorite("antigravity", "one");
+            settings.ToggleModelFavorite("opencode", "other/model");
+            SettingsStore.Save(settings, path);
+
+            var reopened = SettingsStore.Load(path);
+            Assert.Equal(["two", "three"], reopened.FavoritesFor("codex"));
+            Assert.Equal(["one"], reopened.FavoritesFor("antigravity"));
+            Assert.Equal(["provider/model", "other/model"], reopened.OpenCodeFavorites);
+            Assert.Empty(reopened.FavoritesFor("claude-code"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     /// An older settings file opens in Classic. Switching styles preserves both sets of colors.
     /// </summary>
     [Fact]

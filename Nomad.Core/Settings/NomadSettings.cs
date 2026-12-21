@@ -69,7 +69,9 @@ public sealed partial class NomadSettings
     /// </summary>
     public List<string>? NewSessionUsageCards { get; set; }
 
-    /// <summary>The status row shows only the current model's chip; the other models and the effort slider move into its menu.</summary>
+    /// <summary>
+    /// Keep only the current model on the status row. Classic also moves the effort slider into the menu.
+    /// </summary>
     public bool CompactModelPicker { get; set; }
 
     /// <summary>The size Claude's workflows aim for: small | medium | large | unrestricted; null for the CLI's default (medium).</summary>
@@ -87,7 +89,9 @@ public sealed partial class NomadSettings
     /// <summary>Ask before switching the model of a conversation that has history (its cache does not carry over).</summary>
     public bool ConfirmModelSwitch { get; set; } = true;
 
-    /// <summary>On the new-session screen, F1…F4 pick the model: Fable to Haiku, or OpenCode's first four favorites.</summary>
+    /// <summary>
+    /// On new sessions, F1–F4 select the same favorites or default models as Ctrl+Shift+1–4.
+    /// </summary>
     public bool ModelFunctionKeys { get; set; }
 
     /// <summary>
@@ -147,6 +151,32 @@ public sealed partial class NomadSettings
     /// status row's chips and Ctrl+Shift+1…4 (and F1…F4), as Claude's four models are.
     /// </summary>
     public List<string> OpenCodeFavorites { get; set; } = [];
+
+    /// <summary>
+    /// Starred models in selection order, scoped to the agent that advertised them.
+    /// </summary>
+    public Dictionary<string, List<string>> ModelFavorites { get; set; } = [];
+
+    /// <summary>
+    /// Keep OpenCode's existing list so older settings and mobile clients share the same favorites.
+    /// </summary>
+    public IReadOnlyList<string> FavoritesFor(string backend) => backend == Agents.AgentBackends.OpenCode
+        ? OpenCodeFavorites
+        : ModelFavorites.GetValueOrDefault(backend) ?? [];
+
+    /// <summary>
+    /// Append a new favorite or remove the existing entry without disturbing the other shortcuts.
+    /// </summary>
+    public void ToggleModelFavorite(string backend, string model)
+    {
+        var favorites = FavoritesFor(backend).ToList();
+        if (favorites.RemoveAll(id => string.Equals(id, model, StringComparison.OrdinalIgnoreCase)) == 0)
+            favorites.Add(model);
+
+        if (backend == Agents.AgentBackends.OpenCode) OpenCodeFavorites = favorites;
+        else if (favorites.Count == 0) ModelFavorites.Remove(backend);
+        else ModelFavorites[backend] = favorites;
+    }
 
     // Codex
     /// <summary>The codex executable (or command name); "codex" finds it on PATH or where its installer put it.</summary>

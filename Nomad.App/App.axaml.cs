@@ -206,6 +206,7 @@ public partial class App : Application
 
         set("ClassicStyle", !settings.ChatStyle);
         set("WorkspaceCorner", new CornerRadius(settings.ChatStyle ? 14 : 0, 0, 0, 0));
+        set("WorkspaceInnerCorner", new CornerRadius(settings.ChatStyle ? 13 : 0, 0, 0, 0));
         set("WorkspaceEdge", settings.ChatStyle ? new Thickness(1, 1, 0, 0) : default);
         set("SidebarEdge", settings.ChatStyle ? default : new Thickness(0, 0, 1, 0));
 

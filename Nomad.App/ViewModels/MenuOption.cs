@@ -24,7 +24,7 @@ public sealed partial class MenuOption : ObservableObject
 
     public bool HasDescription => !string.IsNullOrEmpty(Description);
 
-    /// <summary>The number of its Ctrl+Shift / F key, or empty (an OpenCode model's changes as favorites come and go).</summary>
+    /// <summary>The number of its Ctrl+Shift / F key, or empty (the shortcut changes as favorites come and go).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowShortcut))]
     public partial string ShortcutText { get; set; }
@@ -43,9 +43,9 @@ public sealed partial class MenuOption : ObservableObject
 
     public bool ShowShortcut => !IsSelected && ShortcutText.Length > 0;
 
-    /// <summary>The row has a star (OpenCode's models): starred ones are the favorites.</summary>
-    public bool CanFavorite { get; init; }
-
+    /// <summary>
+    /// Whether this model is starred for the current agent.
+    /// </summary>
     [ObservableProperty]
     public partial bool IsFavorite { get; set; }
 }

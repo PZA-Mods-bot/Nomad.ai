@@ -30,9 +30,9 @@ public static class Themes
     public const string DefaultName = "Nomad";
 
     /// <summary>
-    /// Soft mint is the starting accent for Chat. An explicit color, including white, takes precedence.
+    /// Chat uses Nomad's built-in green unless the user chooses another accent.
     /// </summary>
-    public static readonly Color ChatAccent = Color.Parse("#80DEC1");
+    public static Color ChatAccent => DefaultColor("Accent", ThemeVariant.Dark);
 
     // Keys a token also sets: Fluent's combo box brushes, and the main background's transparent twin (edge fades).
     private static readonly Dictionary<string, string[]> Derived = new()

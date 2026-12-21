@@ -132,7 +132,7 @@
     </Style>
 
     <!-- A narrow window keeps only the current model's chip (the picker still has them all). -->
-    <Style Selector="c|SessionLayout:not(.chat) Grid.narrow Button.modelchip:not(.selected), c|SessionLayout.chat Grid.short Button.modelchip:not(.selected)">
+    <Style Selector="c|SessionLayout:not(.chat) Grid.narrow Button.modelchip:not(.selected)">
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <!-- Narrower still (the side panel open on a small window): the branch chip and the effort slider lose their words. -->
@@ -615,17 +615,15 @@
       <Setter Property="RenderTransform" Value="scale(1)" />
     </Style>
 
-    <Style Selector="StackPanel#ComposeArea, Grid#StatusRow">
-      <Setter Property="MaxWidth" Value="{DynamicResource ColumnMaxWidth}" />
-    </Style>
     <Style Selector="StackPanel#ComposeArea">
+      <Setter Property="MaxWidth" Value="{DynamicResource ColumnMaxWidth}" />
       <Setter Property="Transitions">
         <Transitions>
           <DoubleTransition Property="MaxWidth" Duration="0:0:0.22" Easing="CubicEaseOut" />
         </Transitions>
       </Setter>
     </Style>
-    <Style Selector="c|SessionLayout.chat.new StackPanel#ComposeArea, c|SessionLayout.chat.new Grid#StatusRow">
+    <Style Selector="c|SessionLayout.chat.new StackPanel#ComposeArea">
       <Setter Property="MaxWidth" Value="920" />
     </Style>
     <Style Selector="TextBox#Composer">
@@ -662,23 +660,11 @@
     <Style Selector="StackPanel.modelstrip">
       <Setter Property="Grid.Column" Value="4" />
     </Style>
-    <Style Selector="Grid#StatusRow">
-      <Setter Property="Height" Value="44" />
-      <Setter Property="Transitions">
-        <Transitions>
-          <DoubleTransition Property="Height" Duration="0:0:0.18" Easing="CubicEaseOut" />
-        </Transitions>
-      </Setter>
-    </Style>
-    <Style Selector="c|SessionLayout.chat Grid#StatusRow.stacked">
-      <Setter Property="Height" Value="72" />
-    </Style>
-    <Style Selector="c|SessionLayout.chat Grid.stacked StackPanel.modelstrip">
-      <Setter Property="Grid.Row" Value="1" />
-      <Setter Property="Grid.Column" Value="0" />
-      <Setter Property="Grid.ColumnSpan" Value="6" />
-      <Setter Property="HorizontalAlignment" Value="Right" />
-      <Setter Property="Margin" Value="0,0,0,7" />
+    <Style Selector="c|SessionLayout.chat Button#ModelChip">
+      <Setter Property="Width" Value="25" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="c|FillSlider#EffortSlider">
       <Setter Property="Width" Value="168" />
@@ -2433,12 +2419,9 @@
     </StackPanel>
 
     <!-- Status row -->
-    <c:SessionStatusRow Grid.Row="3"
-          Name="StatusRow"
-          RowDefinitions="*,Auto"
-          Margin="32,0"
-          ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
-
+    <c:SessionStatusRow Grid.Row="3" Margin="12,0" Height="44" HorizontalAlignment="Center"
+                        VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Auto">
+      <Grid Name="StatusRow" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" MinWidth="{Binding #ComposeArea.Bounds.Width}">
       <StackPanel Orientation="Horizontal">
       <Button Name="FolderChip"
               Theme="{StaticResource ChipButton}"
@@ -2935,6 +2918,7 @@
           </Flyout>
         </Button.Flyout>
       </Button>
+      </Grid>
     </c:SessionStatusRow>
 
     <!-- The whip (an easter egg, a setting, off by default): hangs in the left margin, over everything but takes the mouse

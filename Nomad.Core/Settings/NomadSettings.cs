@@ -48,6 +48,11 @@ public sealed partial class NomadSettings
     /// </summary>
     public string? ChatAccent { get; set; }
 
+    /// <summary>
+    /// Optional activity color for the Chat working mark and waiting dots. Null follows the current accent.
+    /// </summary>
+    public string? ChatActivityMark { get; set; }
+
     /// <summary>Dark | Light | System (follows the Windows app mode).</summary>
     public string Theme { get; set; } = "Dark";
 

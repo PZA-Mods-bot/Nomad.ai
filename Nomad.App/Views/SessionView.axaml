@@ -1582,7 +1582,7 @@
                   Padding="14,0,10,0"
                   ClipToBounds="True">
             <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,14,0,0" Height="22">
-              <c:ClayMark Activity="{Binding WorkingActivity}" Foreground="{DynamicResource AccentBrush}" Margin="-3,0,-3,0" VerticalAlignment="Center" />
+              <c:ClayMark Activity="{Binding WorkingActivity}" Foreground="{DynamicResource ActivityMarkBrush}" Margin="-3,0,-3,0" VerticalAlignment="Center" />
               <!-- A highlight sweeps over the words; a new phase ("Thinking" → "Running a command") slides up in. -->
               <TransitioningContentControl Content="{Binding WorkingText}" ClipToBounds="True" Height="22" VerticalAlignment="Center">
                 <TransitioningContentControl.PageTransition>
@@ -1613,7 +1613,7 @@
                   Padding="14,0,10,0"
                   ClipToBounds="True">
             <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,14,0,0" Height="22">
-              <c:WaitMark Foreground="{DynamicResource AccentBrush}" Margin="-3,0,-3,0" VerticalAlignment="Center"
+              <c:WaitMark Foreground="{DynamicResource ActivityMarkBrush}" Margin="-3,0,-3,0" VerticalAlignment="Center"
                           IsActive="{Binding IsAwaitingBackground}" />
               <c:Shimmer Text="{Binding AwaitingText}"
                          IsActive="{Binding IsAwaitingBackground}"

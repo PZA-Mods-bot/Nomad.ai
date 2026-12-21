@@ -129,6 +129,7 @@ public static class Themes
         new("TextPrimary", "Lines and text", "Text"),
         new("TextMuted", "Lines and text", "Muted text"),
         new("Accent", "Accents and states", "Accent"),
+        new("ActivityMark", "Accents and states", "Activity indicator", Fallback: "Accent"),
         new("UsageBar", "Accents and states", "Usage bars", Fallback: "Accent"),
         new("Ring", "Accents and states", "Focus"),
         new("Success", "Accents and states", "Success"),
@@ -188,10 +189,11 @@ public static class Themes
     /// <summary>
     /// Apply the Chat surfaces and one accent without changing the saved Classic palette.
     /// </summary>
-    public static bool UseChat(string? hex, bool darker)
+    public static bool UseChat(string? hex, bool darker, string? activityHex)
     {
         var accent = TryParse(hex, out var color) ? Color.FromRgb(color.R, color.G, color.B) : ChatAccent;
-        var id = (darker ? "chat-darker:" : "chat:") + Hex(accent);
+        var activity = TryParse(activityHex, out var custom) ? custom : accent;
+        var id = (darker ? "chat-darker:" : "chat:") + Hex(accent) + ":" + Hex(activity);
         if (AppliedId == id) return false;
 
         var theme = new CustomTheme();
@@ -211,6 +213,7 @@ public static class Themes
         }
 
         theme.Dark["Accent"] = Hex(accent);
+        theme.Dark["ActivityMark"] = Hex(activity);
         theme.Dark["Ring"] = Hex(accent);
 
         return Apply(id, theme, accent, darker);

@@ -94,10 +94,10 @@ public sealed class ClayMark : Control
     {
         var side = Math.Min(Bounds.Width, Bounds.Height);
         var rect = new Rect((Bounds.Width - side) / 2, (Bounds.Height - side) / 2, side, side);
-        if (_player is { } player)
+        if (_player is { } player && Foreground is { } color)
         {
             player.Advance(Now);
-            player.Draw(context, rect, Now);
+            player.Draw(context, rect, Now, color);
         }
         else if (Foreground is ISolidColorBrush brush)
         {

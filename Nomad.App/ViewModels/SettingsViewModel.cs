@@ -63,6 +63,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         ChatDarker = s.ChatDarker;
         ColorfulHarnessIcons = s.ColorfulHarnessIcons;
         ChatAccent = new ThemeColorRow(new ThemeToken("Accent", "Chat", "Accent"), Themes.ChatAccent, s.ChatAccent, ChangeChatAccent);
+        ChatActivityMark = new ThemeColorRow(new ThemeToken("ActivityMark", "Chat", "Activity indicator", Fallback: "Accent"),
+            ChatAccent.Color, s.ChatActivityMark, ChangeActivityMark);
         AgentAccounts =
         [
             new(
@@ -339,7 +341,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>
     /// Save the accent separately so Classic presets remain intact.
     /// </summary>
-    private void ChangeChatAccent(ThemeColorRow row) => Apply(s => s.ChatAccent = row.Override, appearance: true);
+    private void ChangeChatAccent(ThemeColorRow row)
+    {
+        ChatActivityMark.UpdateDefault(row.Color);
+        Apply(s => s.ChatAccent = row.Override, appearance: true);
+    }
+
+    /// <summary>
+    /// Working and waiting marks share an override, independent of the remaining accent controls.
+    /// </summary>
+    public ThemeColorRow ChatActivityMark { get; }
+
+    /// <summary>
+    /// Update the running theme and persist the override, or null when reset.
+    /// </summary>
+    private void ChangeActivityMark(ThemeColorRow row) => Apply(s => s.ChatActivityMark = row.Override, appearance: true);
 
     #endregion
 

@@ -225,7 +225,7 @@ public partial class App : Application
         }
 
         themeChanged |= settings.ChatStyle
-            ? Infrastructure.Themes.UseChat(settings.ChatAccent, settings.ChatDarker)
+            ? Infrastructure.Themes.UseChat(settings.ChatAccent, settings.ChatDarker, settings.ChatActivityMark)
             : Infrastructure.Themes.Use(settings.ColorTheme);
 
         return themeChanged;

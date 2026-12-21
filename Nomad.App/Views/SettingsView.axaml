@@ -656,6 +656,26 @@
                   <Button Theme="{StaticResource LineButton}" Command="{Binding ChatAccent.ResetCommand}" Content="Reset" />
                 </StackPanel>
               </Grid>
+              <Border Classes="rowline" IsVisible="{Binding ChatStyle}" />
+              <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ChatStyle}" IsVisible="False">
+                <StackPanel VerticalAlignment="Center" Margin="0,12">
+                  <TextBlock Text="Activity indicator" Classes="rowlabel" />
+                  <TextBlock Text="Working animations and waiting dots follow the accent until you choose a color." Classes="rowhint" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Border Classes="swatch" Background="{Binding ChatActivityMark.Swatch}" PointerPressed="OnSwatchPressed" ToolTip.Tip="Pick a color">
+                    <FlyoutBase.AttachedFlyout>
+                      <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="menu">
+                        <c:ColorPad ShowAlpha="False" Color="{Binding ChatActivityMark.Color}" Margin="5" />
+                      </Flyout>
+                    </FlyoutBase.AttachedFlyout>
+                  </Border>
+                  <Border Classes="field" Width="96" Height="26" Padding="8,0">
+                    <TextBox Theme="{StaticResource BareTextBox}" Text="{Binding ChatActivityMark.Hex}" MaxLength="7" FontSize="{DynamicResource UiFontSizeSmall}" />
+                  </Border>
+                  <Button Theme="{StaticResource LineButton}" Command="{Binding ChatActivityMark.ResetCommand}" Content="Use accent" />
+                </StackPanel>
+              </Grid>
               <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ClassicStyle}" IsVisible="False">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">
                   <TextBlock Text="Theme" Classes="rowlabel" />

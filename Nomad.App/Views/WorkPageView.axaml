@@ -200,7 +200,7 @@
                 <c:Ring Width="11" Height="11" StrokeWidth="1.5" IsSpinning="{Binding IsStarting}" IsVisible="{Binding IsStarting}"
                         TrackBrush="{DynamicResource RingTrackBrush}" SpinBrush="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
                 <c:StatusMark Mark="{Binding Session.Mark}" IsVisible="{Binding !IsStarting}" VerticalAlignment="Center"
-                              WorkingBrush="{DynamicResource AccentBrush}" WaitingBrush="{DynamicResource WaitingBrush}" UnreadBrush="{DynamicResource UnreadBrush}" />
+                              WorkingBrush="{DynamicResource ActivityMarkBrush}" WaitingBrush="{DynamicResource WaitingBrush}" UnreadBrush="{DynamicResource UnreadBrush}" />
                 <TextBlock Text="Starting…" IsVisible="{Binding IsStarting}" FontSize="{DynamicResource UiFontSizeSmall}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Session.Title}" IsVisible="{Binding !IsStarting}" FontSize="{DynamicResource UiFontSizeSmall}"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

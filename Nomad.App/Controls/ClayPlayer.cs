@@ -26,6 +26,11 @@ public sealed class ClayPlayer
     private const double CrossfadeMs = 300;
 
     private readonly IReadOnlyDictionary<string, MarkSheet> _sheets;
+
+    /// <summary>
+    /// Reuse each sheet's frame masks on subsequent loops. The live theme supplies the fill on every draw.
+    /// </summary>
+    private readonly Dictionary<(MarkSheet Sheet, int Frame), ImageBrush> _masks = [];
     private string _wanted = "default";
     private Kind _kind = Kind.In;
     private string _body = "default";
@@ -125,7 +130,7 @@ public sealed class ClayPlayer
     }
 
     /// <summary>The current frame (crossfading from an earlier one while a stage change asks for it).</summary>
-    public void Draw(DrawingContext context, Rect rect, double now, double opacity = 1)
+    public void Draw(DrawingContext context, Rect rect, double now, IBrush color)
     {
         var sheet = Sheet(_kind, _body);
         var (first, count) = Range(sheet);
@@ -144,24 +149,35 @@ public sealed class ClayPlayer
             {
                 // ease-in-out, as the script's 300 ms opacity animation
                 fade = t < 0.5 ? 2 * t * t : 1 - (Math.Pow(-2 * t + 2, 2) / 2);
-                DrawFrame(context, from.Sheet, from.Frame, rect, opacity);
+                DrawFrame(context, from.Sheet, from.Frame, rect, color, 1);
             }
         }
 
-        DrawFrame(context, sheet, frame, rect, opacity * fade);
+        DrawFrame(context, sheet, frame, rect, color, fade);
     }
 
-    private static void DrawFrame(DrawingContext context, MarkSheet sheet, int frame, Rect rect, double opacity)
+    /// <summary>
+    /// Use the original frame's alpha so its motion and soft edges survive a theme color change.
+    /// </summary>
+    private void DrawFrame(DrawingContext context, MarkSheet sheet, int frame, Rect rect, IBrush color, double opacity)
     {
-        if (opacity <= 0)
+        if (opacity <= 0) return;
+
+        if (!_masks.TryGetValue((sheet, frame), out var mask))
         {
-            return;
+            var size = sheet.FrameSize;
+            mask = new ImageBrush(sheet.Strip)
+            {
+                SourceRect = new RelativeRect(0, frame * size, size, size, RelativeUnit.Absolute),
+                Stretch = Stretch.Fill,
+            };
+            _masks[(sheet, frame)] = mask;
         }
 
-        var size = sheet.FrameSize;
         using (context.PushOpacity(opacity))
+        using (context.PushOpacityMask(mask, rect))
         {
-            context.DrawImage(sheet.Strip, new Rect(0, frame * size, size, size), rect);
+            context.FillRectangle(color, rect);
         }
     }
 }

@@ -745,7 +745,7 @@
                                 VerticalAlignment="Center"
                                 IsVisible="{Binding !IsSwitching}"
                                 Mark="{Binding Mark}"
-                                WorkingBrush="{DynamicResource AccentBrush}"
+                                WorkingBrush="{DynamicResource ActivityMarkBrush}"
                                 WaitingBrush="{DynamicResource WaitingBrush}"
                                 UnreadBrush="{DynamicResource UnreadBrush}" />
                   <!-- Ctrl held: the row's Ctrl+number, over its mark. -->

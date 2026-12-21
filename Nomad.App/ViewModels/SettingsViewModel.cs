@@ -20,7 +20,6 @@ public enum SettingsPageKind
 {
     General,
     Appearance,
-    Files,
     Agents,
     RemoteControl,
     Hub,
@@ -54,7 +53,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         InterfaceFont = s.InterfaceFont;
         CodeFont = s.CodeFont;
-        EditorFontSize = s.EditorFontSize;
         TextSize = s.TextSize;
         InterfaceTextSize = s.InterfaceTextSize;
         TranscriptWidth = s.TranscriptWidth;
@@ -136,9 +134,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         ShowUsageRing = s.ShowUsageRing;
         Whip = s.Whip;
         ShowNewSessionUsage = s.ShowNewSessionUsage;
-        FilesViewEnabled = s.FilesViewEnabled;
-        FileTreeOnRight = s.FileTreeOnRight;
-        FilesViewKey = s.FilesViewKey;
         OpenChatFilesInNomad = s.OpenChatFilesInNomad;
         CompactModelPicker = s.CompactModelPicker;
         AutoArchiveHoursText = Math.Max(1, s.AutoArchiveHours).ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -168,9 +163,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<string> CodeFonts { get; }
 
-    /// <summary>The code editor's sizes on offer, in points.</summary>
-    public IReadOnlyList<int> EditorFontSizes { get; } = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24];
-
     public IReadOnlyList<Nomad.Core.Agents.AgentBackendInfo> Backends => Nomad.Core.Agents.AgentBackends.All;
 
     public ObservableCollection<ModelOption> DefaultModelChoices { get; } = [];
@@ -184,15 +176,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ------------------------------------------------------------------ navigation
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGeneralPage), nameof(IsAppearancePage), nameof(IsFilesPage), nameof(IsAgentsPage))]
+    [NotifyPropertyChangedFor(nameof(IsGeneralPage), nameof(IsAppearancePage), nameof(IsAgentsPage))]
     [NotifyPropertyChangedFor(nameof(IsRemoteControlPage), nameof(IsHubPage), nameof(IsUpdatesPage))]
     public partial SettingsPageKind Page { get; set; }
 
     public bool IsGeneralPage => IsPage(SettingsPageKind.General);
 
     public bool IsAppearancePage => IsPage(SettingsPageKind.Appearance);
-
-    public bool IsFilesPage => IsPage(SettingsPageKind.Files);
 
     public bool IsAgentsPage => IsPage(SettingsPageKind.Agents);
 
@@ -224,7 +214,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// What the settings are filtered by (the field over the navigation); empty shows the current page whole.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsGeneralPage), nameof(IsAppearancePage), nameof(IsFilesPage), nameof(IsAgentsPage))]
+    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsGeneralPage), nameof(IsAppearancePage), nameof(IsAgentsPage))]
     [NotifyPropertyChangedFor(nameof(IsRemoteControlPage), nameof(IsHubPage), nameof(IsUpdatesPage))]
     public partial string SearchText { get; set; } = "";
 
@@ -368,9 +358,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial string CodeFont { get; set; }
 
     [ObservableProperty]
-    public partial int EditorFontSize { get; set; }
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTextSmall), nameof(IsTextMedium), nameof(IsTextLarge))]
     public partial string TextSize { get; set; }
 
@@ -444,8 +431,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnInterfaceFontChanged(string value) => Apply(s => s.InterfaceFont = string.IsNullOrWhiteSpace(value) ? "Inter" : value, appearance: true);
 
     partial void OnCodeFontChanged(string value) => Apply(s => s.CodeFont = string.IsNullOrWhiteSpace(value) ? "Cascadia Mono" : value, appearance: true);
-
-    partial void OnEditorFontSizeChanged(int value) => Apply(s => s.EditorFontSize = value > 0 ? value : 10, appearance: true);
 
     partial void OnTextSizeChanged(string value) => Apply(s => s.TextSize = value, appearance: true);
 
@@ -962,65 +947,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loaded) _main.ShowWhip = value;
     }
 
-    [ObservableProperty]
-    public partial bool FileTreeOnRight { get; set; }
-
-    /// <summary>Chats have a Files view (folder tree and code editor).</summary>
-    [ObservableProperty]
-    public partial bool FilesViewEnabled { get; set; } = true;
-
-    [RelayCommand]
-    private void ToggleFilesViewEnabled() => FilesViewEnabled = !FilesViewEnabled;
-
-    partial void OnFilesViewEnabledChanged(bool value)
-    {
-        if (_loaded)
-        {
-            _main.FilesViewEnabled = value;
-        }
-    }
-
-    [RelayCommand]
-    private void ToggleFileTreeOnRight() => FileTreeOnRight = !FileTreeOnRight;
-
-    partial void OnFileTreeOnRightChanged(bool value)
-    {
-        if (_loaded)
-        {
-            _main.FileTreeOnRight = value;
-        }
-    }
-
-    /// <summary>The key that switches a chat between Chat and Files, as shown on its button.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FilesViewKeyText))]
-    [NotifyPropertyChangedFor(nameof(IsFilesViewKeyChanged))]
-    public partial string FilesViewKey { get; set; } = "Tab";
-
-    /// <summary>Waiting for the key to bind (the button was clicked).</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FilesViewKeyText))]
-    public partial bool IsCapturingFilesKey { get; set; }
-
-    public string FilesViewKeyText => IsCapturingFilesKey ? "Press a key…" : string.IsNullOrEmpty(FilesViewKey) ? "None" : FilesViewKey;
-
-    public bool IsFilesViewKeyChanged => FilesViewKey != "Tab";
-
-    [RelayCommand]
-    private void CaptureFilesKey() => IsCapturingFilesKey = !IsCapturingFilesKey;
-
-    [RelayCommand]
-    private void ResetFilesKey() => SetFilesViewKey("Tab");
-
-    public void SetFilesViewKey(string key)
-    {
-        IsCapturingFilesKey = false;
-        FilesViewKey = key;
-        _main.FilesViewKey = key;
-    }
-
     /// <summary>
-    /// Clicking a file or file link in chat opens it inside Nomad instead of its default app.
+    /// Clicking a Markdown or plain-text file sent in chat opens it in the built-in preview instead of its default app.
     /// </summary>
     [ObservableProperty]
     public partial bool OpenChatFilesInNomad { get; set; } = true;

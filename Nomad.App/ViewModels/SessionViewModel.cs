@@ -87,10 +87,6 @@ public sealed partial class SessionViewModel : ObservableObject
         PermissionMode = DefaultMode();
         Effort = main.EffortFor(Model);
         IsRemoteControl = main.Settings.RemoteControlByDefault;
-        Files.SetFolder(Folder);
-
-        // "Ask about this" in the Files view: the quote joins what is typed, and the chat comes up to ask.
-        Files.AskRequested += AddToComposer;
         RebuildOptions();
         RefreshFolders();
         if (!IsOpenCode || OpenCodeServer.Current is not null) LoadCatalog();
@@ -363,7 +359,6 @@ public sealed partial class SessionViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(GitChipToolTip))]
     [NotifyPropertyChangedFor(nameof(ShowTitleGit))]
     [NotifyPropertyChangedFor(nameof(IsWorktreeSession), nameof(TitleWorktreeName), nameof(HasTitleWorktree))]
-    [NotifyPropertyChangedFor(nameof(CanShowFiles))]
     [NotifyPropertyChangedFor(nameof(CanSwitchBackend), nameof(BackendToolTip))]
     [NotifyPropertyChangedFor(nameof(IsFolderMissing))]
     [NotifyPropertyChangedFor(nameof(ShowWhip))]
@@ -374,7 +369,6 @@ public sealed partial class SessionViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(WorktreeTitleToolTip))]
     [NotifyPropertyChangedFor(nameof(FolderName), nameof(TitleProjectName))]
     [NotifyPropertyChangedFor(nameof(HasFolder))]
-    [NotifyPropertyChangedFor(nameof(CanShowFiles))]
     [NotifyPropertyChangedFor(nameof(FolderToolTip))]
     [NotifyPropertyChangedFor(nameof(IsFolderMissing), nameof(MissingFolderText))]
     public partial string? Folder { get; set; }
@@ -1198,11 +1192,6 @@ public sealed partial class SessionViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsNoFolder));
         SyncFolderSelection();
-        Files.SetFolder(value);
-        if (value is null)
-        {
-            IsFilesView = false;
-        }
 
         if (IsNew)
         {
@@ -2357,89 +2346,10 @@ public sealed partial class SessionViewModel : ObservableObject
 
     public void OnShowUsageRingChanged() => OnPropertyChanged(nameof(ShowUsageRing));
 
-    // ------------------------------------------------------------------ files view
-
-    /// <summary>The folder's files and the one picked among them.</summary>
-    public FilesViewModel Files { get; } = new();
-
-    /// <summary>The Files view instead of the chat (the switch in the middle of the title bar, Ctrl+Shift+E).</summary>
-    [ObservableProperty]
-    public partial bool IsFilesView { get; set; }
-
-    /// <summary>The Chat / Files switch shows for a started session with a folder (not on the new-session screen), unless turned off.</summary>
-    public bool CanShowFiles => _main.FilesViewEnabled && !IsNew && HasFolder;
-
-    public void OnFilesViewEnabledChanged()
-    {
-        OnPropertyChanged(nameof(CanShowFiles));
-        if (!CanShowFiles)
-        {
-            IsFilesView = false;
-        }
-    }
-
-    [RelayCommand]
-    private void ShowChat() => IsFilesView = false;
-
-    [RelayCommand]
-    private void ShowFiles() => IsFilesView = CanShowFiles;
-
-    public void ToggleFilesView() => IsFilesView = !IsFilesView && CanShowFiles;
-
-    /// <summary>Whether a name in the chat (<c>ActionState.Held</c>) is declared in the folder's code.</summary>
-    public bool KnowsSymbol(string reference) => CanShowFiles && Files.CodeSearch.Find(reference).Count > 0;
-
     /// <summary>
-    /// Whether clicking a file or file link in chat opens it inside Nomad instead of its default app.
+    /// Whether clicking a Markdown or plain-text file sent in chat opens it in the built-in preview instead of its default app.
     /// </summary>
     public bool OpenChatFilesInNomad => _main.Settings.OpenChatFilesInNomad;
-
-    /// <summary>Opens a file linked from chat in the Files view at the given one-based line.</summary>
-    public void OpenFile(string path, int? line = null)
-    {
-        if (!CanShowFiles || !File.Exists(path))
-        {
-            return;
-        }
-
-        IsFilesView = true;
-        Files.OpenAt(path, line is int l ? (l - 1, 0) : null);
-    }
-
-    /// <summary>A name clicked in the chat: the Files view, at its declaration (Go To with the name when several match).</summary>
-    public void OpenSymbol(string reference)
-    {
-        var found = CanShowFiles ? Files.CodeSearch.Find(reference) : [];
-        if (found.Count == 0)
-        {
-            return;
-        }
-
-        IsFilesView = true;
-        if (found.Count == 1)
-        {
-            Files.OpenAt(found[0].Path, (found[0].Line, found[0].Column), length: found[0].Name.Length);
-        }
-        else
-        {
-            Files.CodeSearch.Open(found[0].Name);
-        }
-    }
-
-    public string ChatToolTip => _main.FilesViewGesture is { } key ? $"Chat ({key})" : "Chat";
-
-    public string FilesToolTip => _main.FilesViewGesture is { } key ? $"Files ({key})" : "Files";
-
-    public void OnFilesViewKeyChanged()
-    {
-        OnPropertyChanged(nameof(ChatToolTip));
-        OnPropertyChanged(nameof(FilesToolTip));
-    }
-
-    /// <summary>The Files view has the tree on the right and the file on the left (a setting); off, the other way round.</summary>
-    public bool FileTreeOnRight => _main.FileTreeOnRight;
-
-    public void OnFileTreeSideChanged() => OnPropertyChanged(nameof(FileTreeOnRight));
 
     /// <summary>
     /// Show only the current model when compact mode is enabled or OpenCode has no starred models.
@@ -2864,7 +2774,6 @@ public sealed partial class SessionViewModel : ObservableObject
 
     partial void OnIsTurnRunningChanged(bool value)
     {
-        Files.IsAgentWorking = value;
         UpdateAwaiting();
         if (value)
         {
@@ -4477,7 +4386,6 @@ public sealed partial class SessionViewModel : ObservableObject
         if (!string.IsNullOrEmpty(snapshot.WorkingDirectory) && Folder is null)
         {
             Folder = snapshot.WorkingDirectory;
-            Files.SetFolder(Folder);
         }
 
         if (!string.IsNullOrEmpty(snapshot.Model))
@@ -5527,7 +5435,6 @@ public sealed partial class SessionViewModel : ObservableObject
     public void AddToComposer(string text)
     {
         ComposerText = string.IsNullOrWhiteSpace(ComposerText) ? text : ComposerText.TrimEnd() + "\n\n" + text;
-        IsFilesView = false;
         ComposerEndRequested?.Invoke();
     }
 

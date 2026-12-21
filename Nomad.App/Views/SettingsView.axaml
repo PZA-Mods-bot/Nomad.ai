@@ -298,13 +298,6 @@
               <TextBlock Text="Appearance" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Theme="{StaticResource NavButton}" Classes.selected="{Binding IsFilesPage}"
-                  Command="{Binding ShowPageCommand}" CommandParameter="{x:Static vm:SettingsPageKind.Files}">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <c:Icon Data="{StaticResource IconFiles}" />
-              <TextBlock Text="Files" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
           <Button Theme="{StaticResource NavButton}" Classes.selected="{Binding IsAgentsPage}"
                   Command="{Binding ShowPageCommand}" CommandParameter="{x:Static vm:SettingsPageKind.Agents}">
             <StackPanel Orientation="Horizontal" Spacing="10">
@@ -434,6 +427,22 @@
                 </StackPanel>
                 <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Padding="6" VerticalAlignment="Center" Command="{Binding ToggleFlashTaskbarCommand}">
                   <Border Classes="switch large" Classes.on="{Binding FlashTaskbar}">
+                    <Ellipse />
+                  </Border>
+                </Button>
+              </Grid>
+              <Border Classes="rowline" />
+
+              <Grid Classes="row" ColumnDefinitions="*,Auto">
+                <StackPanel VerticalAlignment="Center" Margin="0,12">
+                  <TextBlock Text="Open chat files in Nomad" Classes="rowlabel" />
+                  <TextBlock Text="Clicking a Markdown or plain-text file sent in chat opens it in the built-in preview. Off: opens in the default app instead."
+                             Classes="rowhint" />
+                </StackPanel>
+                <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Padding="6" VerticalAlignment="Center"
+                        AutomationProperties.Name="Open chat files in Nomad"
+                        Command="{Binding ToggleOpenChatFilesInNomadCommand}">
+                  <Border Classes="switch large" Classes.on="{Binding OpenChatFilesInNomad}">
                     <Ellipse />
                   </Border>
                 </Button>
@@ -897,95 +906,6 @@
                 </StackPanel>
                 <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Padding="6" VerticalAlignment="Center" Command="{Binding ToggleWhipCommand}">
                   <Border Classes="switch large" Classes.on="{Binding Whip}">
-                    <Ellipse />
-                  </Border>
-                </Button>
-              </Grid>
-            </StackPanel>
-
-            <!-- Files: the Files view and its editor -->
-            <StackPanel Classes="page" IsVisible="{Binding IsFilesPage}">
-              <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
-              <TextBlock Classes="searchpage" Text="Files" IsVisible="{Binding IsSearching}" />
-              <TextBlock Text="Files view" Classes="pagetitle" />
-
-              <Grid Classes="row" ColumnDefinitions="*,Auto">
-                <StackPanel VerticalAlignment="Center" Margin="0,12">
-                  <TextBlock Text="Files view" Classes="rowlabel" />
-                  <TextBlock Text="Chats can switch to their folder's files and a code editor. Off: the Chat / Files switch is hidden and chats are chat only."
-                             Classes="rowhint" />
-                </StackPanel>
-                <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Padding="6" VerticalAlignment="Center" Command="{Binding ToggleFilesViewEnabledCommand}">
-                  <Border Classes="switch large" Classes.on="{Binding FilesViewEnabled}">
-                    <Ellipse />
-                  </Border>
-                </Button>
-              </Grid>
-              <Border Classes="rowline" />
-
-              <Grid Classes="row" ColumnDefinitions="*,Auto" IsEnabled="{Binding FilesViewEnabled}">
-                <StackPanel VerticalAlignment="Center" Margin="0,12">
-                  <TextBlock Text="Folder tree on the right" Classes="rowlabel" />
-                  <TextBlock Text="In a chat's Files view, the folder tree is on the right and the open file on the left. Off: the other way round."
-                             Classes="rowhint" />
-                </StackPanel>
-                <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Padding="6" VerticalAlignment="Center" Command="{Binding ToggleFileTreeOnRightCommand}">
-                  <Border Classes="switch large" Classes.on="{Binding FileTreeOnRight}">
-                    <Ellipse />
-                  </Border>
-                </Button>
-              </Grid>
-              <Border Classes="rowline" />
-
-              <Grid Classes="row" ColumnDefinitions="*,Auto" IsEnabled="{Binding FilesViewEnabled}">
-                <StackPanel VerticalAlignment="Center" Margin="0,12">
-                  <TextBlock Text="Chat / Files key" Classes="rowlabel" />
-                  <TextBlock Text="Switches a chat between its conversation and its Files view. Click, then press the key to use (Esc keeps the current one). In the composer, Tab still completes a / command or takes a suggestion first."
-                             Classes="rowhint" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                  <Button Theme="{StaticResource FlatButton}"
-                          Padding="4"
-                          IsVisible="{Binding IsFilesViewKeyChanged}"
-                          Command="{Binding ResetFilesKeyCommand}"
-                          ToolTip.Tip="Back to Tab">
-                    <c:Icon Size="13" Data="{StaticResource IconRewind}" />
-                  </Button>
-                  <Button Theme="{StaticResource FlatButton}"
-                          MinWidth="96"
-                          Padding="12,5"
-                          HorizontalContentAlignment="Center"
-                          Background="{DynamicResource BgButtonBrush}"
-                          BorderBrush="{DynamicResource BorderInputBrush}"
-                          BorderThickness="1"
-                          Classes.capturing="{Binding IsCapturingFilesKey}"
-                          Command="{Binding CaptureFilesKeyCommand}">
-                    <TextBlock Text="{Binding FilesViewKeyText}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource UiFontSizeSmall}" />
-                  </Button>
-                </StackPanel>
-              </Grid>
-              <Border Classes="rowline" />
-
-              <Grid Classes="row" ColumnDefinitions="*,Auto" IsEnabled="{Binding FilesViewEnabled}">
-                <StackPanel VerticalAlignment="Center" Margin="0,12">
-                  <TextBlock Text="Editor text size" Classes="rowlabel" />
-                  <TextBlock Text="Size of the code in the Files view's editor, in points." Classes="rowhint" />
-                </StackPanel>
-                <ComboBox Grid.Column="1" ItemsSource="{Binding EditorFontSizes}" SelectedItem="{Binding EditorFontSize}" />
-              </Grid>
-
-              <TextBlock Text="Chat files" Classes="pagetitle" Margin="0,40,0,10" />
-
-              <Grid Classes="row" ColumnDefinitions="*,Auto">
-                <StackPanel VerticalAlignment="Center" Margin="0,12">
-                  <TextBlock Text="Open chat files in Nomad" Classes="rowlabel" />
-                  <TextBlock Text="Clicking a file or file link in chat opens it inside Nomad (in the built-in preview or Files view). Off: opens in the default app instead."
-                             Classes="rowhint" />
-                </StackPanel>
-                <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Padding="6" VerticalAlignment="Center"
-                        AutomationProperties.Name="Open chat files in Nomad"
-                        Command="{Binding ToggleOpenChatFilesInNomadCommand}">
-                  <Border Classes="switch large" Classes.on="{Binding OpenChatFilesInNomad}">
                     <Ellipse />
                   </Border>
                 </Button>

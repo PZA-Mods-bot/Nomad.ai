@@ -117,57 +117,6 @@
       <Setter Property="IsVisible" Value="{Binding Current.HasTitleWorktree}" />
     </Style>
 
-    <!-- The title bar's Chat / Files switch uses a sliding thumb. -->
-    <Style Selector="Border.viewswitch">
-      <Setter Property="Background" Value="{DynamicResource BgSegmentsBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource BorderCardBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="9" />
-      <Setter Property="Padding" Value="2" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border.viewswitch Border.thumb">
-      <Setter Property="Width" Value="76" />
-      <Setter Property="HorizontalAlignment" Value="Left" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Background" Value="{DynamicResource BgSegmentCheckedBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BoxShadow" Value="0 1 3 0 #28000000" />
-      <Setter Property="RenderTransform" Value="translateX(0px)" />
-      <Setter Property="Transitions">
-        <Transitions>
-          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
-        </Transitions>
-      </Setter>
-    </Style>
-    <Style Selector="Border.viewswitch.files Border.thumb">
-      <Setter Property="RenderTransform" Value="translateX(76px)" />
-    </Style>
-    <Style Selector="Border.viewswitch Button">
-      <Setter Property="Width" Value="76" />
-      <Setter Property="Height" Value="24" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-      <Setter Property="Transitions">
-        <Transitions>
-          <BrushTransition Property="Foreground" Duration="0:0:0.2" Easing="CubicEaseOut" />
-        </Transitions>
-      </Setter>
-    </Style>
-    <Style Selector="Border.viewswitch Button:pointerover">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource TextChromeBrush}" />
-    </Style>
-    <Style Selector="Border.viewswitch:not(.files) Button.chat, Border.viewswitch.files Button.files">
-      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-    </Style>
-    <!-- A file from the tree dragged over Chat: let go to attach it. -->
-    <Style Selector="Border.viewswitch Button.chat.droptarget">
-      <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-    </Style>
     <!-- Floating Linux windows have no native frame (WindowDecorations=None), so draw a rounded clip and 1 px border. -->
     <Style Selector="Window.linux-rounded Border#WindowFrame">
       <Setter Property="CornerRadius" Value="10" />
@@ -1214,7 +1163,6 @@
               Background="Transparent"
               PointerPressed="OnTitleBarPointerPressed">
           <c:HazardStripes Grid.ColumnSpan="2" IsVisible="{x:Static app:Program.ShowDebugBanner}" />
-          <!-- The title yields to the Chat / Files switch; crowded titles move the switch to the right. -->
           <Grid Name="TitleArea" ColumnDefinitions="Auto,*" ClipToBounds="True" HorizontalAlignment="Left">
             <!-- Sidebar collapsed: its buttons move here. -->
             <StackPanel Name="TitleNavigation" Orientation="Horizontal" Spacing="3" Margin="12,0,0,0" VerticalAlignment="Center"
@@ -1371,7 +1319,6 @@
             </Button>
             <Button Theme="{StaticResource IconButton}"
                     Classes.on="{Binding IsSidePanelOpen}"
-                    IsEnabled="{Binding !Current.IsFilesView}"
                     Command="{Binding ToggleSidePanelCommand}"
                     VerticalAlignment="Center"
                     Margin="0,0,10,0"
@@ -1410,11 +1357,7 @@
             <ContentControl Content="{Binding Current}" c:Crossfade.IsShown="{Binding ShowSessionChrome}">
               <ContentControl.ContentTemplate>
                 <DataTemplate x:DataType="vm:SessionViewModel">
-                  <!-- The chat and its Files view take turns, each sliding in from its side of the title bar's switch. -->
-                  <Panel>
-                    <views:SessionView c:Crossfade.IsShown="{Binding !IsFilesView}" c:Crossfade.Slide="-8" />
-                    <views:FilesView c:Crossfade.IsShown="{Binding IsFilesView}" c:Crossfade.Slide="8" />
-                  </Panel>
+                  <views:SessionView />
                 </DataTemplate>
               </ContentControl.ContentTemplate>
             </ContentControl>
@@ -1463,43 +1406,6 @@
         </Border>
       </Grid>
     </Grid>
-
-    <!-- Centered when there is room; slides only far enough to clear the title and Git status. -->
-    <Border Name="ViewSwitch"
-            Classes="viewswitch"
-            Classes.files="{Binding Current.IsFilesView}"
-            HorizontalAlignment="Left"
-            VerticalAlignment="Top"
-            Margin="0,5,0,0">
-      <Border.IsVisible>
-        <MultiBinding Converter="{x:Static BoolConverters.And}">
-          <Binding Path="Current.CanShowFiles" />
-          <Binding Path="ShowSessionChrome" />
-        </MultiBinding>
-      </Border.IsVisible>
-      <Border.Transitions>
-        <Transitions>
-          <ThicknessTransition Property="Margin" Duration="0:0:0.2" Easing="CubicEaseOut" />
-        </Transitions>
-      </Border.Transitions>
-      <Panel>
-        <Border Classes="thumb" />
-        <StackPanel Orientation="Horizontal">
-          <Button Name="ChatSwitchButton" Theme="{StaticResource FlatButton}" Classes="chat" Command="{Binding Current.ShowChatCommand}" ToolTip.Tip="{Binding Current.ChatToolTip}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Text="Chat" FontSize="{DynamicResource UiFontSizeSmall}" VerticalAlignment="Center" />
-              <c:Icon Size="15" Data="{StaticResource IconChat}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <Button Theme="{StaticResource FlatButton}" Classes="files" Command="{Binding Current.ShowFilesCommand}" ToolTip.Tip="{Binding Current.FilesToolTip}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <c:Icon Size="15" Data="{StaticResource IconFolder}" VerticalAlignment="Center" />
-              <TextBlock Text="Files" FontSize="{DynamicResource UiFontSizeSmall}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
-      </Panel>
-    </Border>
 
     <!-- ============================================================ settings -->
     <!-- The dim fades in while the dialog grows a little into place, and back out. -->
@@ -1691,73 +1597,6 @@
             </Grid>
           </Border>
         </Grid>
-      </Border>
-    </Panel>
-
-    <!-- ============================================================ unsaved edits -->
-    <!-- Quitting or deleting a chat with files edited in the Files view: save them, drop the edits, or stay. -->
-    <Panel Name="UnsavedOverlay" IsVisible="{Binding Unsaved.IsShown}" Classes.raised="{Binding Unsaved.IsRaised}">
-      <Panel.Styles>
-        <Style Selector="Panel#UnsavedOverlay">
-          <Setter Property="Opacity" Value="0" />
-          <Setter Property="IsHitTestVisible" Value="False" />
-          <Setter Property="Transitions">
-            <Transitions>
-              <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
-            </Transitions>
-          </Setter>
-        </Style>
-        <Style Selector="Panel#UnsavedOverlay.raised">
-          <Setter Property="Opacity" Value="1" />
-          <Setter Property="IsHitTestVisible" Value="True" />
-        </Style>
-        <Style Selector="Border#UnsavedCard">
-          <Setter Property="RenderTransform" Value="translateY(8px) scale(0.98)" />
-          <Setter Property="Transitions">
-            <Transitions>
-              <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
-            </Transitions>
-          </Setter>
-        </Style>
-        <Style Selector="Panel#UnsavedOverlay.raised Border#UnsavedCard">
-          <Setter Property="RenderTransform" Value="translateY(0px) scale(1)" />
-        </Style>
-      </Panel.Styles>
-      <Border Background="{DynamicResource BgOverlayBrush}" />
-      <Border Name="UnsavedCard"
-              Width="440"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center"
-              CornerRadius="10"
-              Padding="20,18,20,16"
-              Background="{DynamicResource BgMainBrush}"
-              BorderBrush="{DynamicResource BorderBrush}"
-              BorderThickness="1"
-              BoxShadow="0 16 48 0 #59000000">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{Binding Unsaved.Title}" FontSize="{DynamicResource UiFontSizeLarge}" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Unsaved.Message}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
-          <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Disabled" Margin="0,2,0,0">
-            <ItemsControl ItemsSource="{Binding Unsaved.Files}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:FileTab">
-                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,3" ToolTip.Tip="{Binding Path}">
-                    <c:Icon Size="13" Data="{StaticResource IconFile}" Stroke="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding RelativeFolder}" Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource UiFontSizeSmall}"
-                               MaxWidth="260" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-          <TextBlock Text="{Binding Unsaved.Error}" IsVisible="{Binding Unsaved.HasError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" Margin="0,6,0,0">
-            <Button Theme="{StaticResource GhostButton}" Content="Cancel" Command="{Binding Unsaved.CancelCommand}" ToolTip.Tip="Esc" />
-            <Button Theme="{StaticResource SecondaryButton}" Content="Don't save" Command="{Binding Unsaved.DiscardCommand}" />
-            <Button Theme="{StaticResource PrimaryButton}" Content="Save" Command="{Binding Unsaved.SaveAllCommand}" ToolTip.Tip="Enter" />
-          </StackPanel>
-        </StackPanel>
       </Border>
     </Panel>
 

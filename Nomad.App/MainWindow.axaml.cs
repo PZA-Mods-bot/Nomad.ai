@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Media.TextFormatting;
 using Avalonia.Rendering;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -68,26 +67,10 @@ public partial class MainWindow : Window
             session,
             session.PendingPermission is QuestionItem ? "Claude has a question for you" : session.PendingPermission?.Title ?? "Needs your answer");
 
-        // The mouse's back and forward buttons go back and forward between sessions, as the title bar's arrows do; in
-        // the Files view, between the files (and places) shown, as Ctrl+- does.
+        // The mouse's back and forward buttons go back and forward between sessions, as the title bar's arrows do.
         AddHandler(PointerPressedEvent, (_, e) =>
         {
             var button = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
-            if (vm.Current.IsFilesView && button is PointerUpdateKind.XButton1Pressed or PointerUpdateKind.XButton2Pressed)
-            {
-                if (button == PointerUpdateKind.XButton1Pressed)
-                {
-                    vm.Current.Files.NavigateBack();
-                }
-                else
-                {
-                    vm.Current.Files.NavigateForward();
-                }
-
-                e.Handled = true;
-                return;
-            }
-
             var command = button switch
             {
                 PointerUpdateKind.XButton1Pressed => vm.GoBackCommand,
@@ -144,134 +127,10 @@ public partial class MainWindow : Window
                 return;
             }
 
-            // The unsaved-edits question takes every key: Enter saves, Esc stays.
-            if (vm.Unsaved.IsOpen)
-            {
-                if (e.Key == Key.Escape)
-                {
-                    vm.Unsaved.Cancel();
-                }
-                else if (e.Key == Key.Enter)
-                {
-                    vm.Unsaved.SaveAllCommand.Execute(null);
-                }
-
-                e.Handled = true;
-                return;
-            }
-
-            // Ctrl+T: in the Files view the code search, else the session search. While open they take Esc, the
-            // arrows and Enter.
-            var codeSearch = vm.Current.Files.CodeSearch;
+            // Ctrl+T: session search. While open it takes Esc, the arrows and Enter.
             if (e.Key == Key.T && e.KeyModifiers == KeyModifiers.Control)
             {
-                if (vm.Current.IsFilesView && !vm.Search.IsOpen && !vm.IsSettingsOpen)
-                {
-                    vm.Current.Files.FindInFiles.Close();
-                    codeSearch.Toggle();
-                }
-                else
-                {
-                    codeSearch.Close();
-                    vm.Search.Toggle();
-                }
-
-                e.Handled = true;
-                return;
-            }
-
-            // Ctrl+Shift+F in the Files view: find in files, from the text selected in the file shown.
-            var findInFiles = vm.Current.Files.FindInFiles;
-            if (e.Key == Key.F && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && vm.Current.IsFilesView &&
-                !vm.Search.IsOpen && !vm.IsSettingsOpen)
-            {
-                codeSearch.Close();
-                string? selected = null;
-                if (vm.Current.Files.ActiveGroup.ActiveTab?.Document is { } doc && doc.Anchor != doc.Caret && doc.Anchor.Line == doc.Caret.Line)
-                {
-                    selected = doc.GetText(doc.Anchor <= doc.Caret ? doc.Anchor : doc.Caret, doc.Anchor <= doc.Caret ? doc.Caret : doc.Anchor);
-                }
-
-                findInFiles.Open(selected);
-                e.Handled = true;
-                return;
-            }
-
-            if (findInFiles.IsOpen && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
-            {
-                switch (e.Key)
-                {
-                    case Key.Escape: findInFiles.Close(); e.Handled = true; return;
-                    case Key.Enter: findInFiles.OpenResult(); e.Handled = true; return;
-                    case Key.Down: findInFiles.Move(1); e.Handled = true; return;
-                    case Key.Up: findInFiles.Move(-1); e.Handled = true; return;
-                    case Key.PageDown: findInFiles.Move(12); e.Handled = true; return;
-                    case Key.PageUp: findInFiles.Move(-12); e.Handled = true; return;
-                }
-            }
-
-            if (codeSearch.IsOpen && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
-            {
-                switch (e.Key)
-                {
-                    case Key.Escape: codeSearch.Close(); e.Handled = true; return;
-                    case Key.Enter: codeSearch.OpenResult(); e.Handled = true; return;
-                    case Key.Down: codeSearch.Move(1); e.Handled = true; return;
-                    case Key.Up: codeSearch.Move(-1); e.Handled = true; return;
-                    case Key.PageDown: codeSearch.Move(12); e.Handled = true; return;
-                    case Key.PageUp: codeSearch.Move(-12); e.Handled = true; return;
-                }
-            }
-
-            // In the Files view: Ctrl+F and Ctrl+H find and replace in the file shown, F3 and Shift+F3 go to the next
-            // and previous match.
-            if (vm.Current.IsFilesView && !vm.Search.IsOpen && !vm.IsSettingsOpen && !codeSearch.IsOpen && !findInFiles.IsOpen &&
-                vm.Current.Files.ActiveGroup is { HasTabs: true } findGroup)
-            {
-                if (e.Key is Key.F or Key.H && e.KeyModifiers == KeyModifiers.Control)
-                {
-                    findGroup.Find.Open(replace: e.Key == Key.H);
-                    e.Handled = true;
-                    return;
-                }
-
-                // Ctrl+G: go to a line, as ":" and its number in the code search.
-                if (e.Key == Key.G && e.KeyModifiers == KeyModifiers.Control)
-                {
-                    codeSearch.Open(":");
-                    e.Handled = true;
-                    return;
-                }
-
-                if (e.Key == Key.F3 && findGroup.Find.IsOpen && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
-                {
-                    if (e.KeyModifiers == KeyModifiers.Shift)
-                    {
-                        findGroup.Find.Previous();
-                    }
-                    else
-                    {
-                        findGroup.Find.Next();
-                    }
-
-                    e.Handled = true;
-                    return;
-                }
-            }
-
-            // Ctrl+- and Ctrl+Shift+-: back and forward between the places jumped to in the Files view.
-            if (vm.Current.IsFilesView && e.Key is Key.OemMinus or Key.Subtract &&
-                e.KeyModifiers is KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift))
-            {
-                if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-                {
-                    vm.Current.Files.NavigateForward();
-                }
-                else
-                {
-                    vm.Current.Files.NavigateBack();
-                }
-
+                vm.Search.Toggle();
                 e.Handled = true;
                 return;
             }
@@ -304,16 +163,14 @@ public partial class MainWindow : Window
             }
 
             // F1…F4: the model of a new session (OpenCode: a favorite), when turned on in the settings.
-            if (vm.Current.ModelFunctionKeys && !vm.IsSettingsOpen && e.KeyModifiers == KeyModifiers.None && e.Key is >= Key.F1 and <= Key.F4 &&
-                !(e.Key == Key.F2 && e.Source is Ide.FileTreeView or Ide.CodeView { IsEditable: true }))
+            if (vm.Current.ModelFunctionKeys && !vm.IsSettingsOpen && e.KeyModifiers == KeyModifiers.None && e.Key is >= Key.F1 and <= Key.F4)
             {
                 vm.Current.SelectShortcutModel(e.Key - Key.F1);
                 e.Handled = true;
                 return;
             }
 
-            // (In the Files view's tree, F2 renames the file instead; in its code, the name at the caret.)
-            if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None && vm.CurrentRow is { } row && e.Source is not (Ide.FileTreeView or Ide.CodeView { IsEditable: true }))
+            if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None && vm.CurrentRow is { } row)
             {
                 BeginRename(row);
                 e.Handled = true;
@@ -330,15 +187,10 @@ public partial class MainWindow : Window
                 vm.ToggleSidePanel();
                 e.Handled = true;
             }
-            // Ctrl+M: the pull requests and issues page, as Ctrl+N the new-session one (in the code editor, its folding chord).
-            else if (e.Key == Key.M && e.KeyModifiers == KeyModifiers.Control && e.Source is not Ide.CodeView)
+            // Ctrl+M: the pull requests and issues page, as Ctrl+N the new-session one.
+            else if (e.Key == Key.M && e.KeyModifiers == KeyModifiers.Control)
             {
                 vm.OpenWorkPage();
-                e.Handled = true;
-            }
-            else if (vm.FilesViewGesture is { } filesKey && filesKey.Matches(e) && FilesKeyApplies(vm, e))
-            {
-                vm.Current.ToggleFilesView();
                 e.Handled = true;
             }
 
@@ -415,9 +267,6 @@ public partial class MainWindow : Window
         PositionChanged += (_, _) => Dispatcher.UIThread.Post(CaptureNormalPlacement);
         Resized += (_, _) => Dispatcher.UIThread.Post(CaptureNormalPlacement);
         Closing += OnClosing;
-
-        // While the unsaved-edits question is open, typing doesn't reach the files behind it.
-        AddHandler(TextInputEvent, (_, e) => e.Handled |= vm.Unsaved.IsOpen, RoutingStrategies.Tunnel);
 
         vm.Search.PropertyChanged += (_, e) =>
         {
@@ -687,37 +536,6 @@ public partial class MainWindow : Window
         }
     }
 
-    // ------------------------------------------------------------------ files dragged from the Files view's tree
-
-    /// <summary>
-    /// A file dragged out of the Files view's tree: its name follows the pointer, and let go over the title bar's Chat
-    /// switch it is attached to the chat, which comes up. A null <paramref name="e"/> ends the drag without a drop.
-    /// </summary>
-    public void DragFile(SessionViewModel session, string path, PointerEventArgs? e, bool done)
-    {
-        var over = e is not null && ChatSwitchButton.IsEffectivelyVisible &&
-                   new Rect(ChatSwitchButton.Bounds.Size).Inflate(6).Contains(e.GetPosition(ChatSwitchButton));
-        if (e is null || done)
-        {
-            DragGhost.Opacity = 0;
-            ChatSwitchButton.Classes.Remove("droptarget");
-            if (done && over)
-            {
-                session.AddAttachments([Infrastructure.PromptImages.FromPath(path)]);
-                session.ShowChatCommand.Execute(null);
-            }
-
-            return;
-        }
-
-        var at = e.GetPosition(this);
-        DragGhostText.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
-        DragGhost.Opacity = 0.95;
-        Canvas.SetLeft(DragGhost, at.X + 12);
-        Canvas.SetTop(DragGhost, at.Y + 8);
-        ChatSwitchButton.Classes.Set("droptarget", over);
-    }
-
     // A row's GitHub icons open their pull request or issue (and keep the press from opening the session).
     private void OnPullRequestIconPressed(object? sender, PointerPressedEventArgs e) =>
         OpenLink(e, (sender as Control)?.DataContext is SessionListItemViewModel { PullRequest.Url: { } url } ? url : null);
@@ -966,56 +784,20 @@ public partial class MainWindow : Window
 
     private void OnGripCaptureLost(object? sender, PointerCaptureLostEventArgs e) => EndGripDrag(null);
 
-    private (string? Text, Typeface Typeface, double FontSize)? _titleMeasure;
-    private double _titleTextWidth;
-    private double? _viewSwitchLeft;
-
-    /// <summary>
-    /// Target inset, independent of the switch's animated margin.
-    /// </summary>
-    private double _viewSwitchTop;
-
-    private double _lastTitleWindowWidth = double.NaN;
-
     /// <summary>
     /// Tracks whether Chat mode currently owns the local width cap on the session title button.
     /// </summary>
     private bool _chatTitleCapped;
 
     /// <summary>
-    /// Keep the switch centered, moving only far enough to clear the title and Git status.
+    /// Adjusts header chip density and caps Chat-style titles to half the header width.
     /// </summary>
     private void UpdateTitleArea()
     {
         UpdateChatTitleCap();
 
-        var room = TitleBar.Bounds.Width - TitleButtons.Bounds.Width - (ViewSwitch.IsVisible ? ViewSwitch.Bounds.Width : 0);
+        var room = TitleBar.Bounds.Width - TitleButtons.Bounds.Width;
         TitleBar.Classes.Set("crowded", room < 650);
-        var max = double.PositiveInfinity;
-        if (ViewSwitch.IsVisible && ViewSwitch.Bounds.Width > 0
-            && TitleBar.TranslatePoint(default, WindowContent) is { } titleAt
-            && TitleButtons.TranslatePoint(default, WindowContent) is { } buttonsAt)
-        {
-            var naturalWidth = NaturalTitleWidth();
-            var windowWidth = WindowContent.Bounds.Width;
-            var resizing = !double.IsNaN(_lastTitleWindowWidth) && Math.Abs(windowWidth - _lastTitleWindowWidth) > 0.5;
-            _lastTitleWindowWidth = windowWidth;
-            var centered = Math.Floor((windowWidth - ViewSwitch.Bounds.Width) / 2);
-            var rightmost = Math.Floor(buttonsAt.X - ViewSwitch.Bounds.Width - 12);
-            var clearOfTitle = Math.Ceiling(titleAt.X + naturalWidth + 12);
-            var left = Math.Max(0, Math.Min(rightmost, Math.Max(centered, clearOfTitle)));
-            var immediate = PositionViewSwitch(left, resizing);
-
-            // Follow the animated position so the title and its metadata never run under the moving switch.
-            var currentLeft = immediate ? left : ViewSwitch.Bounds.X;
-            max = Math.Max(0, Math.Floor(currentLeft - titleAt.X) - 12);
-        }
-        else if (!ViewSwitch.IsVisible)
-        {
-            _viewSwitchLeft = null;
-        }
-
-        if (TitleArea.MaxWidth != max) TitleArea.MaxWidth = max;
     }
 
     /// <summary>
@@ -1042,101 +824,6 @@ public partial class MainWindow : Window
             SessionTitleButton.MaxWidth = cap;
             _chatTitleCapped = true;
         }
-    }
-
-    /// <summary>
-    /// Measure the title and metadata before constraining the title to fit beside the switch.
-    /// </summary>
-    private double NaturalTitleWidth()
-    {
-        // Measure the untrimmed title, independent of the space the switch currently leaves it. Using the
-        // constrained DesiredSize here would make a long title chase the moving switch.
-        var text = _vm.IsTitleRenaming ? TitleRenameBox.Text : SessionTitleText.Text;
-        var typeface = new Typeface(SessionTitleText.FontFamily, SessionTitleText.FontStyle,
-            SessionTitleText.FontWeight, SessionTitleText.FontStretch);
-        var measure = (text, typeface, SessionTitleText.FontSize);
-        if (_titleMeasure is not { } previous || !previous.Equals(measure))
-        {
-            using var layout = new TextLayout(text ?? "", typeface, SessionTitleText.FontSize, null);
-            _titleTextWidth = layout.WidthIncludingTrailingWhitespace;
-            _titleMeasure = measure;
-        }
-
-        var titleWidth = SessionTitleButton.IsVisible
-            ? Math.Min(SessionTitleButton.MaxWidth, Math.Max(_vm.IsTitleRenaming ? TitleRenameBox.MinWidth : 0,
-                _titleTextWidth) + SessionTitleButton.Padding.Left + SessionTitleButton.Padding.Right)
-            : 0;
-        return TitleNavigation.DesiredSize.Width + TitleContent.Margin.Left + TitleContent.Margin.Right
-            + titleWidth + TitleChipsWidth()
-            + (TitleContent.ColumnDefinitions.Count - 1) * TitleContent.ColumnSpacing;
-    }
-
-    /// <summary>
-    /// Center the switch in the header and follow resizes immediately.
-    /// </summary>
-    private bool PositionViewSwitch(double left, bool resizing)
-    {
-        var first = _viewSwitchLeft is null;
-        var immediate = first || resizing;
-        var top = Math.Max(0, Math.Floor((TitleBar.Bounds.Height - ViewSwitch.Bounds.Height) / 2));
-        if (_viewSwitchLeft != left || _viewSwitchTop != top)
-        {
-            _viewSwitchLeft = left;
-            _viewSwitchTop = top;
-            // A newly shown switch or a window resize moves immediately (avoiding a transition loop on every resize frame);
-            // title or chip changes at a steady window size still glide smoothly.
-            var transitions = ViewSwitch.Transitions;
-            if (immediate)
-            {
-                ViewSwitch.Transitions = null;
-            }
-
-            ViewSwitch.Margin = new Thickness(left, top, 0, 0);
-            ViewSwitch.Transitions = transitions;
-        }
-
-        return immediate;
-    }
-
-    /// <summary>The visible title-row chips beside the title button; a loop, as this runs on every layout pass.</summary>
-    private double TitleChipsWidth()
-    {
-        var width = 0.0;
-        foreach (var child in TitleContent.Children)
-        {
-            if (child.IsVisible && child != SessionTitleButton)
-            {
-                width += child.DesiredSize.Width;
-            }
-        }
-
-        return width;
-    }
-
-    /// <summary>
-    /// The Chat / Files key (Tab by default) switches only where it takes nothing away: not in a dialog, not in a text
-    /// box other than the composer, and not while the composer's Tab completes a "/" command or takes a suggestion.
-    /// </summary>
-    private static bool FilesKeyApplies(MainViewModel vm, KeyEventArgs e)
-    {
-        var session = vm.Current;
-        if (!session.CanShowFiles || vm.IsSettingsOpen || vm.Search.IsOpen)
-        {
-            return false;
-        }
-
-        if (e.Source is TextBox box)
-        {
-            return box.Name == "Composer" && !session.IsCommandMenuOpen && !(session.HasSuggestion && e.KeyModifiers == KeyModifiers.None);
-        }
-
-        // Typing in a file: Tab (and Shift+Tab) indent there.
-        if (e.Source is Nomad.App.Ide.CodeView { IsEditable: true } && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == 0)
-        {
-            return false;
-        }
-
-        return true;
     }
 
     /// <summary>Starts dragging a pane's edge (a double-click resets its width instead).</summary>
@@ -1499,14 +1186,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Files edited in the Files view: save them, drop the edits or stay. (Windows shutting down doesn't wait.)
-        if (!_editsSettled && e.CloseReason != WindowCloseReason.OSShutdown && _vm.EditedFiles.Any())
-        {
-            e.Cancel = true;
-            _ = AskAboutEditsThenCloseAsync();
-            return;
-        }
-
         SavePlacement();
         _vm.SaveSettings();
 
@@ -1524,29 +1203,6 @@ public partial class MainWindow : Window
 
         // A downloaded update is applied by Velopack's updater once Nomad has exited.
         _vm.Updates.OnExit();
-    }
-
-    private bool _editsSettled;
-
-    private async Task AskAboutEditsThenCloseAsync()
-    {
-        var exiting = _exiting;
-        if (!IsVisible || WindowState == WindowState.Minimized)
-        {
-            ShowFromTray(); // Exit from the tray with the window hidden: the question needs it.
-        }
-
-        if (await _vm.Unsaved.AskAsync(_vm.EditedFiles, "quit"))
-        {
-            _editsSettled = true;
-            _exiting = exiting;
-            Close();
-        }
-        else
-        {
-            _exiting = false;
-            _stopDaemonOnExit = false;
-        }
     }
 
     #region Window placement
@@ -1736,32 +1392,6 @@ public partial class MainWindow : Window
                 TimeSpan.FromSeconds(whipAfter));
         }
 
-        if (dev.Files)
-        {
-            DispatcherTimer.RunOnce(() =>
-            {
-                var session = _vm.Current;
-                session.IsFilesView = session.HasFolder;
-                if (dev.FilesOpen is { } open && session.Folder is { } folder)
-                {
-                    _ = OpenAsync();
-
-                    async Task OpenAsync()
-                    {
-                        foreach (var file in open.Split('|', StringSplitOptions.RemoveEmptyEntries))
-                        {
-                            await session.Files.RevealAsync(Path.GetFullPath(Path.Combine(folder, file)));
-                        }
-
-                        if (dev.FilesSplit && session.Files.ActiveGroup is { ActiveTab: { } last } group)
-                        {
-                            session.Files.OpenToSide(group, last);
-                        }
-                    }
-                }
-            }, TimeSpan.FromSeconds(1.5));
-        }
-
         if (dev.Compose is { } compose)
         {
             DispatcherTimer.RunOnce(() => _vm.Current.ComposerText = compose, TimeSpan.FromSeconds(1.5));
@@ -1946,7 +1576,6 @@ public partial class MainWindow : Window
     {
         var scroller = this.GetVisualDescendants().OfType<SessionView>().FirstOrDefault()?.Scroller;
         await PerfProbe.RunAsync(this, scroller, path, settleSeconds: 8, scrollSeconds: 10);
-        _editsSettled = true;
         Close();
     }
 
@@ -1980,7 +1609,6 @@ public partial class MainWindow : Window
                 switch (key)
                 {
                     case "textSize": page.TextSize = value; break;
-                    case "editorFontSize": page.EditorFontSize = int.TryParse(value, out var points) ? points : 10; break;
                     case "width": page.TranscriptWidth = value; break;
                     case "theme": page.Theme = value; break;
                     case "colorTheme": page.SelectedColorTheme = page.ColorThemes.FirstOrDefault(c => c.Id == value) ?? page.SelectedColorTheme; break;
@@ -2101,7 +1729,6 @@ public partial class MainWindow : Window
             await Console.Error.WriteLineAsync("Screenshot failed: " + ex.Message);
         }
 
-        _editsSettled = true; // A test run doesn't wait on a question.
         Close();
     }
 

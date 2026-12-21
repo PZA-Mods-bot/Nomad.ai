@@ -75,12 +75,6 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The session search (Ctrl+T).</summary>
     public SessionSearchViewModel Search { get; }
 
-    /// <summary>Asks about files edited in the Files view before quitting or deleting their session.</summary>
-    public UnsavedChangesViewModel Unsaved { get; } = new();
-
-    /// <summary>Every file with unsaved edits, in every opened session.</summary>
-    public IEnumerable<FileTab> EditedFiles => LiveSessions.SelectMany(s => s.Files.EditedFiles);
-
     public MainViewModel(NomadSettings settings, string settingsPath, DevOptions dev)
     {
         Settings = settings;
@@ -107,7 +101,6 @@ public sealed partial class MainViewModel : ObservableObject
         if (dev.LogPath is { } log)
         {
             Nomad.Core.Codex.CodexServer.RawLine = (line, outgoing) => File.AppendAllText(log, (outgoing ? "> " : "< ") + line + Environment.NewLine);
-            Nomad.Core.Lsp.RoslynServer.RawMessage = (text, outgoing) => { lock (log) { File.AppendAllText(log, (outgoing ? "lsp> " : "lsp< ") + (text.Length > 600 ? text[..600] + "…" : text) + Environment.NewLine); } };
         }
         SessionListItemViewModel.MainBackend = settings.HiddenSidebarAgent;
 
@@ -955,118 +948,9 @@ public sealed partial class MainViewModel : ObservableObject
     public partial bool IsSidePanelOpen { get; set; }
 
     /// <summary>
-    /// The side panel is shown: open, and not on the new-session page (it slides in once the session starts) nor
-    /// in the Files view (whose tree may be on the same side).
+    /// The side panel is shown: open, and not on the new-session or work page.
     /// </summary>
-    public bool ShowSidePanel => IsSidePanelOpen && !Current.IsNew && !Current.IsFilesView && !IsWorkPageOpen;
-
-    /// <summary>Chats have a Files view (tree and code editor); off, only the chat.</summary>
-    public bool FilesViewEnabled
-    {
-        get => Settings.FilesViewEnabled;
-        set
-        {
-            if (Settings.FilesViewEnabled != value)
-            {
-                Settings.FilesViewEnabled = value;
-                SaveSettings();
-                OnPropertyChanged();
-                foreach (var session in _open.Values.Append(Current).Distinct())
-                {
-                    session.OnFilesViewEnabledChanged();
-                }
-            }
-        }
-    }
-
-    /// <summary>In the Files view, the tree is on the right and the file on the left; off, the other way round.</summary>
-    public bool FileTreeOnRight
-    {
-        get => Settings.FileTreeOnRight;
-        set
-        {
-            if (Settings.FileTreeOnRight != value)
-            {
-                Settings.FileTreeOnRight = value;
-                SaveSettings();
-                OnPropertyChanged();
-                foreach (var session in _open.Values.Append(Current).Distinct())
-                {
-                    session.OnFileTreeSideChanged();
-                }
-            }
-        }
-    }
-
-    /// <summary>The key that switches between Chat and Files (Tab unless rebound in the settings).</summary>
-    public KeyGesture? FilesViewGesture
-    {
-        get
-        {
-            try
-            {
-                return string.IsNullOrWhiteSpace(Settings.FilesViewKey) ? null : KeyGesture.Parse(Settings.FilesViewKey);
-            }
-            catch (ArgumentException)
-            {
-                return null;
-            }
-        }
-    }
-
-    public string FilesViewKey
-    {
-        get => Settings.FilesViewKey;
-        set
-        {
-            if (Settings.FilesViewKey != value)
-            {
-                Settings.FilesViewKey = value;
-                SaveSettings();
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(FilesViewGesture));
-                foreach (var session in _open.Values.Append(Current).Distinct())
-                {
-                    session.OnFilesViewKeyChanged();
-                }
-            }
-        }
-    }
-
-    /// <summary>The Files view's tree shows everything, build output and dot folders too (its toolbar's toggle).</summary>
-    public bool ShowAllFiles
-    {
-        get => Settings.ShowAllFiles;
-        set
-        {
-            if (Settings.ShowAllFiles != value)
-            {
-                Settings.ShowAllFiles = value;
-                SaveSettings();
-                OnPropertyChanged();
-            }
-        }
-    }
-
-    [RelayCommand]
-    public void ToggleShowAllFiles() => ShowAllFiles = !ShowAllFiles;
-
-    public const double DefaultFileTreeWidth = 280;
-
-    /// <summary>The Files view's tree width (its inner edge drags it).</summary>
-    public double FileTreeWidth
-    {
-        get => Math.Clamp(Settings.FileTreeWidth, 180, 720);
-        set
-        {
-            value = Math.Clamp(Math.Round(value), 180, 720);
-            if (Math.Abs(Settings.FileTreeWidth - value) > 0.1)
-            {
-                Settings.FileTreeWidth = value;
-                OnPropertyChanged();
-            }
-        }
-    }
+    public bool ShowSidePanel => IsSidePanelOpen && !Current.IsNew && !IsWorkPageOpen;
 
     partial void OnIsSidePanelOpenChanged(bool value)
     {
@@ -1252,11 +1136,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void OnCurrentPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SessionViewModel.IsFilesView))
-        {
-            OnPropertyChanged(nameof(ShowSidePanel));
-        }
-
         if (e.PropertyName == nameof(SessionViewModel.IsNew))
         {
             OnPropertyChanged(nameof(IsNewSelected));
@@ -2903,13 +2782,6 @@ public sealed partial class MainViewModel : ObservableObject
         ClearPicks();
         var due = items.Where(s => s.CanManage).ToList();
         if (due.Count == 0)
-        {
-            return;
-        }
-
-        // Its files with unsaved edits would go with it.
-        var edited = due.SelectMany(i => _open.TryGetValue(i.SessionId, out var s) ? s.Files.EditedFiles : []);
-        if (!await Unsaved.AskAsync(edited, due.Count == 1 ? "delete this chat" : "delete these chats"))
         {
             return;
         }

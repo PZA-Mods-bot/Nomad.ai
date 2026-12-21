@@ -115,13 +115,13 @@ public sealed partial class MainViewModel
         Hub.QueueRefresh();
     }
 
-    /// <summary>Deleted on another PC: deleted here too, unless it is open with unsaved edits or running.</summary>
+    /// <summary>Deleted on another PC: deleted here too, unless it is open and running.</summary>
     public async Task OnHubSessionDeletedAsync(string sessionId)
     {
         if (_all.FirstOrDefault(s => s.SessionId == sessionId) is not { } item
             || item.IsPhone
             || item.IsElsewhere
-            || (_open.TryGetValue(sessionId, out var session) && (session.IsTurnRunning || session.Files.EditedFiles.Any())))
+            || (_open.TryGetValue(sessionId, out var session) && session.IsTurnRunning))
         {
             return;
         }

@@ -67,9 +67,7 @@
       <Color x:Key="CheckColor">#3B78C8</Color>
       <Color x:Key="RingColor">#3B78C8</Color>
       <Color x:Key="InlineCodeColor">#84B8A3</Color>
-      <!-- The code editor (Visual Studio's colors) and the syntax colors of code, by kind (Ide/Highlighter.cs). -->
-      <Color x:Key="CodeBackgroundColor">#1E1E1E</Color>
-      <Color x:Key="CodeTextColor">#DCDCDC</Color>
+      <!-- Syntax colors for Markdown code blocks, by kind (Markdown/Highlighter.cs). -->
       <Color x:Key="CodeKeywordColor">#569CD6</Color>
       <Color x:Key="CodeControlColor">#D8A0DF</Color>
       <Color x:Key="CodeTypeColor">#4EC9B0</Color>
@@ -83,9 +81,6 @@
       <Color x:Key="CodeDocCommentColor">#608B4E</Color>
       <Color x:Key="CodeTagColor">#569CD6</Color>
       <Color x:Key="CodeAttributeColor">#92CAF4</Color>
-      <Color x:Key="CodeLineNumberColor">#858585</Color>
-      <Color x:Key="CodeCurrentLineColor">#272727</Color>
-      <Color x:Key="CodeChangeColor">#9184EE</Color>
       <Color x:Key="CaptionCloseHoverColor">#C42B1C</Color>
       <!-- Bars, rings, switches and the scroll anchor -->
       <Color x:Key="UsageBarColor">#009868</Color>
@@ -156,8 +151,6 @@
       <SolidColorBrush x:Key="LinkSubtleBrush" Color="#263B78C8" />
       <SolidColorBrush x:Key="UsageBarBrush" Color="#009868" />
       <SolidColorBrush x:Key="PaceBrush" Color="#44009868" />
-      <SolidColorBrush x:Key="CodeFindMatchBrush" Color="#5C8A6A2A" />
-      <SolidColorBrush x:Key="CodeFindMarkBrush" Color="#D7A84A" />
       <SolidColorBrush x:Key="TextSelectionBrush" Color="#553A6EA5" />
       <!-- Find in the chat (Ctrl+F): every match, and the current one -->
       <SolidColorBrush x:Key="FindMatchBrush" Color="#33009868" />
@@ -168,8 +161,6 @@
       <SolidColorBrush x:Key="GhClosedBrush" Color="#F85149" />
       <SolidColorBrush x:Key="GhNeutralBrush" Color="#8B949E" />
       <SolidColorBrush x:Key="InlineCodeBrush" Color="#84B8A3" />
-      <SolidColorBrush x:Key="CodeBackgroundBrush" Color="#1E1E1E" />
-      <SolidColorBrush x:Key="CodeTextBrush" Color="#DCDCDC" />
       <SolidColorBrush x:Key="CodeKeywordBrush" Color="#569CD6" />
       <SolidColorBrush x:Key="CodeControlBrush" Color="#D8A0DF" />
       <SolidColorBrush x:Key="CodeTypeBrush" Color="#4EC9B0" />
@@ -183,9 +174,6 @@
       <SolidColorBrush x:Key="CodeDocCommentBrush" Color="#608B4E" />
       <SolidColorBrush x:Key="CodeTagBrush" Color="#569CD6" />
       <SolidColorBrush x:Key="CodeAttributeBrush" Color="#92CAF4" />
-      <SolidColorBrush x:Key="CodeLineNumberBrush" Color="#858585" />
-      <SolidColorBrush x:Key="CodeCurrentLineBrush" Color="#272727" />
-      <SolidColorBrush x:Key="CodeChangeBrush" Color="#9184EE" />
       <SolidColorBrush x:Key="CaptionCloseHoverBrush" Color="#C42B1C" />
       <SolidColorBrush x:Key="BarTrackBrush" Color="#262628" />
       <SolidColorBrush x:Key="RingTrackBrush" Color="#26FFFFFF" />
@@ -193,8 +181,6 @@
       <SolidColorBrush x:Key="SliderTickBrush" Color="#55FFFFFF" />
       <SolidColorBrush x:Key="SwitchOffBrush" Color="#38383A" />
       <SolidColorBrush x:Key="ScrollThumbBrush" Color="#1FFFFFFF" />
-      <SolidColorBrush x:Key="EditorScrollThumbBrush" Color="#4DFFFFFF" />
-      <SolidColorBrush x:Key="EditorScrollThumbHoverBrush" Color="#80FFFFFF" />
       <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#33FFFFFF" />
       <SolidColorBrush x:Key="JumpFillBrush" Color="#E6262626" />
       <SolidColorBrush x:Key="JumpEdgeBrush" Color="#5A5A5A" />
@@ -272,9 +258,7 @@
       <Color x:Key="CheckColor">#2A74CC</Color>
       <Color x:Key="RingColor">#2A78D6</Color>
       <Color x:Key="InlineCodeColor">#2A6950</Color>
-      <!-- The code editor (Visual Studio's colors) and the syntax colors of code, by kind (Ide/Highlighter.cs). -->
-      <Color x:Key="CodeBackgroundColor">#FFFFFF</Color>
-      <Color x:Key="CodeTextColor">#000000</Color>
+      <!-- Syntax colors for Markdown code blocks, by kind (Markdown/Highlighter.cs). -->
       <Color x:Key="CodeKeywordColor">#0000FF</Color>
       <Color x:Key="CodeControlColor">#8F08C4</Color>
       <Color x:Key="CodeTypeColor">#2B91AF</Color>
@@ -288,9 +272,6 @@
       <Color x:Key="CodeDocCommentColor">#008000</Color>
       <Color x:Key="CodeTagColor">#A31515</Color>
       <Color x:Key="CodeAttributeColor">#FF0000</Color>
-      <Color x:Key="CodeLineNumberColor">#2B91AF</Color>
-      <Color x:Key="CodeCurrentLineColor">#EFEFF4</Color>
-      <Color x:Key="CodeChangeColor">#7B6FD6</Color>
       <Color x:Key="CaptionCloseHoverColor">#C42B1C</Color>
       <!-- Bars, rings, switches and the scroll anchor -->
       <Color x:Key="UsageBarColor">#009868</Color>
@@ -361,8 +342,6 @@
       <SolidColorBrush x:Key="LinkSubtleBrush" Color="#262A78D6" />
       <SolidColorBrush x:Key="UsageBarBrush" Color="#009868" />
       <SolidColorBrush x:Key="PaceBrush" Color="#44009868" />
-      <SolidColorBrush x:Key="CodeFindMatchBrush" Color="#66F2C46B" />
-      <SolidColorBrush x:Key="CodeFindMarkBrush" Color="#C08A1E" />
       <SolidColorBrush x:Key="TextSelectionBrush" Color="#553A6EA5" />
       <!-- Find in the chat (Ctrl+F): every match, and the current one -->
       <SolidColorBrush x:Key="FindMatchBrush" Color="#2E009868" />
@@ -373,8 +352,6 @@
       <SolidColorBrush x:Key="GhClosedBrush" Color="#CF222E" />
       <SolidColorBrush x:Key="GhNeutralBrush" Color="#59636E" />
       <SolidColorBrush x:Key="InlineCodeBrush" Color="#2A6950" />
-      <SolidColorBrush x:Key="CodeBackgroundBrush" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="CodeTextBrush" Color="#000000" />
       <SolidColorBrush x:Key="CodeKeywordBrush" Color="#0000FF" />
       <SolidColorBrush x:Key="CodeControlBrush" Color="#8F08C4" />
       <SolidColorBrush x:Key="CodeTypeBrush" Color="#2B91AF" />
@@ -388,9 +365,6 @@
       <SolidColorBrush x:Key="CodeDocCommentBrush" Color="#008000" />
       <SolidColorBrush x:Key="CodeTagBrush" Color="#A31515" />
       <SolidColorBrush x:Key="CodeAttributeBrush" Color="#FF0000" />
-      <SolidColorBrush x:Key="CodeLineNumberBrush" Color="#2B91AF" />
-      <SolidColorBrush x:Key="CodeCurrentLineBrush" Color="#EFEFF4" />
-      <SolidColorBrush x:Key="CodeChangeBrush" Color="#7B6FD6" />
       <SolidColorBrush x:Key="CaptionCloseHoverBrush" Color="#C42B1C" />
       <SolidColorBrush x:Key="BarTrackBrush" Color="#E3E1D8" />
       <SolidColorBrush x:Key="RingTrackBrush" Color="#1F000000" />
@@ -398,8 +372,6 @@
       <SolidColorBrush x:Key="SliderTickBrush" Color="#59000000" />
       <SolidColorBrush x:Key="SwitchOffBrush" Color="#C9C7BE" />
       <SolidColorBrush x:Key="ScrollThumbBrush" Color="#26000000" />
-      <SolidColorBrush x:Key="EditorScrollThumbBrush" Color="#47000000" />
-      <SolidColorBrush x:Key="EditorScrollThumbHoverBrush" Color="#73000000" />
       <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#40000000" />
       <SolidColorBrush x:Key="JumpFillBrush" Color="#F2FFFFFF" />
       <SolidColorBrush x:Key="JumpEdgeBrush" Color="#CFCDC4" />
@@ -434,7 +406,5 @@
   <x:Double x:Key="BodyFontSize">15</x:Double>
   <x:Double x:Key="BodyLineHeight">21</x:Double>
   <x:Double x:Key="CodeFontSize">13</x:Double>
-  <x:Double x:Key="EditorFontSize">13</x:Double>
-  <x:Double x:Key="EditorLineHeight">17</x:Double>
   <x:Double x:Key="ColumnMaxWidth">1280</x:Double>
 </ResourceDictionary>

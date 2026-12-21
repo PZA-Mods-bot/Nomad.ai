@@ -418,12 +418,7 @@ public static class MarkdownRenderer
         LinkSupport.Advance(target, code.Length);
         if (LinkSupport.CodeTarget(code) is { } kind)
         {
-            var prefix = kind switch
-            {
-                CodeLinkKind.Url => "",
-                CodeLinkKind.Symbol => LinkSupport.SymbolPrefix,
-                _ => LinkSupport.PathPrefix,
-            };
+            var prefix = kind == CodeLinkKind.Url ? "" : LinkSupport.PathPrefix;
             links.Add(new LinkRange(start, start + code.Length, prefix + code.Trim()));
             if (kind is CodeLinkKind.Url or CodeLinkKind.AbsolutePath)
             {
@@ -533,12 +528,12 @@ public static class MarkdownRenderer
     private static readonly TimeSpan HighlightBudget = TimeSpan.FromMilliseconds(30);
 
     /// <summary>
-    /// Code in its language's syntax colors (the theme's CodeKeywordBrush and so on, as the Files view's), as runs;
+    /// Code in its language's syntax colors (the theme's CodeKeywordBrush and so on), as runs;
     /// null when the language has no grammar.
     /// </summary>
     private static InlineCollection? Highlight(string code, string? language)
     {
-        if (code.Length > HighlightLimit || Ide.Highlighter.ForLanguage(language) is not { } grammar)
+        if (code.Length > HighlightLimit || Highlighter.ForLanguage(language) is not { } grammar)
         {
             return null;
         }
@@ -567,7 +562,7 @@ public static class MarkdownRenderer
                 break;
             }
 
-            (var spans, state) = Ide.Highlighter.Tokenize(grammar, line, state);
+            (var spans, state) = Highlighter.Tokenize(grammar, line, state);
             var at = 0;
             foreach (var span in spans)
             {
@@ -772,9 +767,6 @@ public enum CodeLinkKind
     Url,
     AbsolutePath,
     RelativePath,
-
-    /// <summary>A name (<c>ActionState</c>, <c>ActionState.Held</c>): a declaration in the session's code, or a file (<c>App.cs</c>).</summary>
-    Symbol,
 }
 
 /// <summary>
@@ -838,39 +830,27 @@ public static partial class LinkSupport
     /// <summary>Marks a link that is a file path from inline code (opened in Explorer, not the browser).</summary>
     public const string PathPrefix = "path:";
 
-    /// <summary>Marks a link that is a name from inline code (opened at its declaration in the Files view, or as a file).</summary>
-    public const string SymbolPrefix = "symbol:";
-
-    // What a link opens: a web address, an existing file or folder (with optional line), or a name declared in the session's code.
-    private readonly record struct LinkTarget(string? Url, string? Path, string? Symbol, int? Line = null, bool PreferFilesView = false);
+    // What a link opens: a web address or an existing file or folder.
+    private readonly record struct LinkTarget(string? Url, string? Path);
 
     /// <summary>
-    /// Resolves a link to its URL, existing path, or declared symbol. Returns null for a missing path or symbol.
+    /// Resolves a link to its URL or existing path. Returns null for a missing path.
     /// </summary>
     private static LinkTarget? Resolve(SelectableTextBlock block, LinkRange link)
     {
-        if (link.Url.StartsWith(SymbolPrefix, StringComparison.Ordinal))
-        {
-            var name = link.Url[SymbolPrefix.Length..];
-            return ResolvePath(block, PathPrefix + name) is { } file ? new LinkTarget(null, file, null)
-                : Session(block)?.KnowsSymbol(name) == true ? new LinkTarget(null, null, name)
-                : null;
-        }
-
         if (link.Url.StartsWith(PathPrefix, StringComparison.Ordinal))
         {
-            return ResolvePath(block, link.Url) is { } path ? new LinkTarget(null, path, null) : null;
+            return ResolvePath(block, link.Url) is { } path ? new LinkTarget(null, path) : null;
         }
 
         if (Uri.TryCreate(link.Url, UriKind.Absolute, out var uri))
         {
-            if (!uri.IsFile) return new LinkTarget(link.Url, null, null);
+            if (!uri.IsFile) return new LinkTarget(link.Url, null);
 
             if (link.Url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
             {
-                var line = FragmentLine(uri.Fragment);
                 return ResolvePath(block, PathPrefix + uri.LocalPath) is { } filePath
-                    ? new LinkTarget(null, filePath, null, line, PreferFilesView: true)
+                    ? new LinkTarget(null, filePath)
                     : null;
             }
         }
@@ -879,22 +859,11 @@ public static partial class LinkSupport
         var hash = link.Url.IndexOf('#');
         var rawPath = hash >= 0 ? link.Url[..hash] : link.Url;
         var decodedPath = Uri.UnescapeDataString(rawPath);
-        var lineSuffix = LineSuffix().Match(decodedPath);
-        var lineNumber = hash >= 0 ? FragmentLine(link.Url[hash..]) : null;
-        if (lineNumber is null && lineSuffix.Success && int.TryParse(lineSuffix.Groups[1].Value, out var suffixLine) && suffixLine > 0)
-        {
-            lineNumber = suffixLine;
-        }
 
         return ResolvePath(block, PathPrefix + decodedPath) is { } markdownPath
-            ? new LinkTarget(null, markdownPath, null, lineNumber, PreferFilesView: true)
+            ? new LinkTarget(null, markdownPath)
             : null;
     }
-
-    private static int? FragmentLine(string fragment) =>
-        LineFragment().Match(fragment) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var line) && line > 0
-            ? line
-            : null;
 
     private static Nomad.App.ViewModels.SessionViewModel? Session(Control block) =>
         block.FindAncestorOfType<Nomad.App.Views.SessionView>()?.DataContext as Nomad.App.ViewModels.SessionViewModel;
@@ -937,12 +906,11 @@ public static partial class LinkSupport
                 return;
             }
 
-            // A plain click (not a drag that selects) opens a URL, a path with its app, or a name at its declaration in
-            // the Files view; Ctrl+click shows a path in Explorer.
+            // A plain click (not a drag that selects) opens a URL or a path with its app; Ctrl+click shows a path in Explorer.
             if (!moved && e.InitialPressMouseButton == MouseButton.Left && Hit(block, at) is { } link && Resolve(block, link) is { } target)
             {
                 block.ClearSelection();
-                OpenTarget(block, target);
+                OpenTarget(target);
                 e.Handled = true;
             }
         }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
@@ -956,12 +924,7 @@ public static partial class LinkSupport
 
             var target = Hit(block, e.GetPosition(block)) is { } link ? Resolve(block, link) : null;
             block.Cursor = target is not null ? new Cursor(StandardCursorType.Hand) : new Cursor(StandardCursorType.Ibeam);
-            var tip = target switch
-            {
-                { Path: not null } => "Click to open · Ctrl+click to show in Explorer · right-click for more",
-                { Symbol: not null } => "Click to go to its declaration in Files",
-                _ => null,
-            };
+            var tip = target is { Path: not null } ? "Click to open · Ctrl+click to show in Explorer · right-click for more" : null;
             if (!Equals(ToolTip.GetTip(block), tip))
             {
                 ToolTip.SetTip(block, tip);
@@ -977,12 +940,7 @@ public static partial class LinkSupport
             }
 
             var menu = new ContextMenu();
-            if (target.Symbol is { } name)
-            {
-                menu.Items.Add(Item("Go to declaration", () => Session(block)?.OpenSymbol(name)));
-                menu.Items.Add(Item("Copy", () => _ = TopLevel.GetTopLevel(block)?.Clipboard?.SetTextAsync(name)));
-            }
-            else if (target.Path is { } path)
+            if (target.Path is { } path)
             {
                 menu.Items.Add(Item("Show in Explorer", () => ShowInExplorer(path)));
                 menu.Items.Add(Item(Directory.Exists(path) ? "Open folder" : "Open", () => OpenWithShell(path)));
@@ -999,40 +957,10 @@ public static partial class LinkSupport
         };
     }
 
-    private static void OpenTarget(SelectableTextBlock block, LinkTarget target)
+    private static void OpenTarget(LinkTarget target)
     {
-        if (target.Url is { } url)
-        {
-            Open(url);
-        }
-        else if (target.Path is { } path)
-        {
-            if (target.PreferFilesView && File.Exists(path)
-                && Session(block) is { OpenChatFilesInNomad: true, CanShowFiles: true, Folder: { } folder } session
-                && IsInsideFolder(path, folder))
-            {
-                session.OpenFile(path, target.Line);
-                return;
-            }
-
-            OpenWithShell(path);
-        }
-        else if (target.Symbol is { } name)
-        {
-            Session(block)?.OpenSymbol(name);
-        }
-    }
-
-    /// <summary>
-    /// Whether the file is under the session's folder, using the platform's path separators.
-    /// </summary>
-    private static bool IsInsideFolder(string path, string folder)
-    {
-        var root = Path.GetFullPath(folder);
-        if (!Path.EndsInDirectorySeparator(root)) root += Path.DirectorySeparatorChar;
-
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        return Path.GetFullPath(path).StartsWith(root, comparison);
+        if (target.Url is { } url) Open(url);
+        else if (target.Path is { } path) OpenWithShell(path);
     }
 
     private static MenuItem Item(string header, Action action)
@@ -1065,12 +993,6 @@ public static partial class LinkSupport
             || text.StartsWith(@"~\", StringComparison.Ordinal) || text.StartsWith('%'))
         {
             return CodeLinkKind.AbsolutePath;
-        }
-
-        // A name, dotted or called ("ActionState.Held", "Held()"): a declaration, or a file named so ("App.cs").
-        if (SymbolName().IsMatch(text))
-        {
-            return CodeLinkKind.Symbol;
         }
 
         // Commands and code ("git push", "a = b", "Foo()") are not paths.
@@ -1128,14 +1050,8 @@ public static partial class LinkSupport
         }
     }
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*(\(\))?$")]
-    private static partial System.Text.RegularExpressions.Regex SymbolName();
-
     [System.Text.RegularExpressions.GeneratedRegex(@":(\d+)(?::\d+)?$")]
     private static partial System.Text.RegularExpressions.Regex LineSuffix();
-
-    [System.Text.RegularExpressions.GeneratedRegex(@"^#L(\d+)(?:-L?\d+)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
-    private static partial System.Text.RegularExpressions.Regex LineFragment();
 
     [System.Text.RegularExpressions.GeneratedRegex(@"(?<![\w@/.])(?:https?://|www\.)[^\s<>""'`]+", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex BareUrl();

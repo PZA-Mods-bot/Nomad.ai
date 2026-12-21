@@ -19,7 +19,7 @@ namespace Nomad.App.Infrastructure;
 /// --dev-overlays [fps,render,layout,dirty]  Avalonia's renderer overlays in the window's corner: the FPS counter and the render / layout
 ///                               frame-time graphs (the default three), dirty rects
 /// --dev-menu model|mode|folder|branch|plus|workflows|prompts|usage|remote|update|list|alivelist|row|forkrow|group|composer   open a menu (the update prompt, the composer's edit menu, the Idle or Alive list options, the first Idle row's, forked row's or folder heading's context menu) before the screenshot
-/// --dev-settings-open [appearance|files|agents|remotecontrol|hub|updates]  open the settings dialog (or that page) before the screenshot
+/// --dev-settings-open [appearance|agents|remotecontrol|hub|updates]  open the settings dialog (or that page) before the screenshot
 /// --dev-no-banner              hide the title bar stripes and DEBUG label
 /// --dev-settings &lt;path&gt;        settings file to use instead of %APPDATA%\Nomad\settings.json
 /// --dev-settings-search "text" [seconds]  filter the open settings by that search, that long after they open (0.5 s; repeatable)
@@ -31,7 +31,7 @@ namespace Nomad.App.Infrastructure;
 /// --dev-expand                  expand every tool group (to screenshot rows)
 /// --dev-answer allow|session|deny|pick   answer every permission request automatically
 ///                               (questions get their first options; pick only selects them)
-/// --dev-set textSize=Large      change an appearance setting live, after start (textSize, editorFontSize, width, theme, colorTheme)
+/// --dev-set textSize=Large      change an appearance setting live, after start (textSize, width, theme, colorTheme)
 /// --dev-stop-after &lt;seconds&gt;   press Stop this long after the dev prompt was sent
 /// --dev-key Ctrl+B &lt;seconds&gt;  press a key on the focused control this long after start
 /// --dev-type "ab{Enter}{Ctrl+Z}" &lt;seconds&gt;  type into the focused control this long after start ({gesture} presses a key)
@@ -47,8 +47,6 @@ namespace Nomad.App.Infrastructure;
 /// --dev-scroll &lt;px&gt; &lt;seconds&gt;  scroll the transcript by this many pixels (negative: up) this long after start; repeatable
 /// --dev-whip &lt;seconds&gt;        hang the whip in the chat (whatever the setting) and crack it once this long after start (silent in
 ///                               a screenshot run); the crack's prompt is sent only in a --dev-prompt run
-/// --dev-files [&lt;path&gt;|…]      show the session's Files view after start, with these files (relative to its folder) open
-/// --dev-files-split             … and the last of them opened to the side as well
 /// --dev-log &lt;file&gt;           append the lines to and from the CLI to this file
 /// --dev-cli-debug &lt;file&gt;     the CLI writes its debug log to this file
 /// --dev-paste-image &lt;file&gt;   attach this image (or any file, as a chip) to the composer, as a paste would; repeatable
@@ -100,11 +98,6 @@ public sealed class DevOptions
     /// every state, for screenshots.
     /// </summary>
     public bool WorkSample { get; private set; }
-
-    /// <summary><c>--dev-files [path]</c>: the session's Files view is shown, with this file (relative to its folder) open.</summary>
-    public bool Files { get; private set; }
-    public string? FilesOpen { get; private set; }
-    public bool FilesSplit { get; private set; }
 
     /// <summary>
     /// <c>--dev-settings-open page</c>: the settings page to show (a <c>SettingsPageKind</c> name, any case); null for General.
@@ -256,15 +249,6 @@ public sealed class DevOptions
                 case "--dev-side-panel": o.SidePanel = true; break;
                 case "--dev-work-page": o.WorkPage = true; break;
                 case "--dev-work-sample": o.WorkPage = o.WorkSample = true; break;
-                case "--dev-files-split": o.FilesSplit = true; break;
-                case "--dev-files":
-                    o.Files = true;
-                    if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
-                    {
-                        o.FilesOpen = args[++i];
-                    }
-
-                    break;
                 case "--dev-queue": o.Queue.Add(Next().Replace("\\n", "\n")); break;
                 case "--dev-load-prompt": o.LoadPrompt = Next(); break;
                 case "--dev-save-prompt": o.SavePrompt = Next(); break;

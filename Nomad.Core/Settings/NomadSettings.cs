@@ -16,9 +16,6 @@ public sealed partial class NomadSettings
     /// <summary>Small | Medium | Large (transcript body 13 / 14 / 15 px).</summary>
     public string TextSize { get; set; } = "Medium";
 
-    /// <summary>The code editor's text size in points (Visual Studio's 10 by default).</summary>
-    public int EditorFontSize { get; set; } = 10;
-
     /// <summary>Small | Medium | Large (sidebar, menus, status row: 12 / 13 / 14 px).</summary>
     public string InterfaceTextSize { get; set; } = "Medium";
 
@@ -419,23 +416,8 @@ public sealed partial class NomadSettings
     /// <summary>The side panel's width, dragged at its left edge (240–560).</summary>
     public double SidePanelWidth { get; set; } = 296;
 
-    /// <summary>Chats have a Files view (the folder tree and code editor); off, the Chat / Files switch is gone and chats are chat only.</summary>
-    public bool FilesViewEnabled { get; set; } = true;
-
-    /// <summary>In a chat's Files view, the folder tree is on the right and the open file on the left; off, swapped.</summary>
-    public bool FileTreeOnRight { get; set; } = true;
-
-    /// <summary>The key that switches a chat between Chat and Files, as Avalonia writes a key gesture ("Tab", "Ctrl+Shift+E").</summary>
-    public string FilesViewKey { get; set; } = "Tab";
-
-    /// <summary>The Files view's tree width, dragged at its inner edge (180–720).</summary>
-    public double FileTreeWidth { get; set; } = 280;
-
-    /// <summary>The Files view's tree shows every file, build output (bin, obj) and dot folders too, as Visual Studio's "Show All Files".</summary>
-    public bool ShowAllFiles { get; set; }
-
     /// <summary>
-    /// Clicking a file or file link in chat opens it inside Nomad (in the built-in preview or Files view); off opens it in its default app.
+    /// Clicking a Markdown or plain-text file sent in chat opens it in the built-in preview; off opens it in its default app.
     /// </summary>
     public bool OpenChatFilesInNomad { get; set; } = true;
 

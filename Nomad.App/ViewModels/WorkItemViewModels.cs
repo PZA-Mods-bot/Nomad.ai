@@ -15,6 +15,12 @@ public sealed partial class WorkRowViewModel(WorkItem item) : ObservableObject
     #region The item
 
     /// <summary>
+    /// Checked for the current multi-issue session.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; }
+
+    /// <summary>
     /// What GitHub last said about it (a refresh replaces it).
     /// </summary>
     [ObservableProperty]
@@ -77,6 +83,11 @@ public sealed partial class WorkRowViewModel(WorkItem item) : ObservableObject
     /// The row has assignees to show.
     /// </summary>
     public bool HasAssignees => Assignees.Count > 0;
+
+    /// <summary>
+    /// Eligible for the repository's bulk bug selection.
+    /// </summary>
+    public bool IsUnassignedBug => IsIssue && !IsLeaving && !HasAssignees && Labels.Contains("bug", StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Keeps the avatar controls in place when refresh returns the same assignees.
@@ -269,7 +280,7 @@ public sealed partial class WorkGroupViewModel(string nameWithOwner, string fold
     /// Counts updates, so the properties that read the lists' counts are raised again.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPullRequests), nameof(HasIssues), nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(HasPullRequests), nameof(HasIssues), nameof(IsEmpty), nameof(HasUnassignedBugs))]
     public partial int Revision { get; set; }
 
     /// <summary>
@@ -281,6 +292,11 @@ public sealed partial class WorkGroupViewModel(string nameWithOwner, string fold
     /// It has open issues.
     /// </summary>
     public bool HasIssues => Issues.Count > 0;
+
+    /// <summary>
+    /// Offer the shortcut only when it would check at least one issue.
+    /// </summary>
+    public bool HasUnassignedBugs => Issues.Any(r => r.IsUnassignedBug);
 
     /// <summary>
     /// Nothing open.

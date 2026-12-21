@@ -20,6 +20,18 @@ public partial class WorkPageView : UserControl
     }
 
     /// <summary>
+    /// Return to selection without losing a draft when the editor has focus.
+    /// </summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Key != Key.Escape || DataContext is not ViewModels.WorkPageViewModel { EditingBatch: true } page) return;
+
+        page.ToggleEditorCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    /// <summary>
     /// Notes whether Ctrl is held before a button's click runs: Fix, Review and Merge start in a new worktree then.
     /// </summary>
     private void OnPressed(object? sender, PointerPressedEventArgs e)

@@ -453,10 +453,34 @@ public sealed partial class NomadSettings
     public bool NewSessionWorktree { get; set; }
 
     /// <summary>
-    /// The model the pull requests and issues page starts its sessions with (one of the default agent's chips); null for the
-    /// agent's default model.
+    /// The orchestrator for sessions launched from the work page, or null for the chosen harness's default.
     /// </summary>
     public string? WorkPageModel { get; set; }
+
+    /// <summary>
+    /// Harness for sessions launched from PRs and issues, independent of the new chat default.
+    /// </summary>
+    public string? WorkPageBackend { get; set; }
+
+    /// <summary>
+    /// Execution model requested for issue batches.
+    /// </summary>
+    public string? WorkPageWorker { get; set; }
+
+    /// <summary>
+    /// Maximum concurrent workers requested by the last issue batch.
+    /// </summary>
+    public int IssueParallelism { get; set; } = 20;
+
+    /// <summary>
+    /// Shared instructions for batches without project-specific instructions.
+    /// </summary>
+    public string? IssueBatchPrompt { get; set; }
+
+    /// <summary>
+    /// Custom batch instructions by lowercase GitHub owner and repository.
+    /// </summary>
+    public Dictionary<string, string> ProjectIssuePrompts { get; set; } = [];
 
     /// <summary>
     /// The last ordering selected for each repository's pull requests and issues.

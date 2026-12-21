@@ -77,14 +77,15 @@ public sealed partial class MainViewModel
     private readonly List<SessionViewModel> _starting = [];
 
     /// <summary>
-    /// Starts a session on the default agent in <paramref name="folder"/> (or a new worktree of it) and sends it
+    /// Starts a session on the chosen agent in <paramref name="folder"/> (or a new worktree of it) and sends it
     /// <paramref name="prompt"/>, without showing it: it joins the Alive list and runs as any other. Throws when git can't
     /// make the worktree.
     /// </summary>
-    public async Task<SessionViewModel> StartBackgroundSessionAsync(string folder, string prompt, string title, string? model, bool worktree, WorkItem? workItem = null)
+    public async Task<SessionViewModel> StartBackgroundSessionAsync(string folder, string prompt, string title, string backend,
+        string? model, bool worktree, WorkItem? workItem = null)
     {
         var workFolder = worktree ? await GitInfo.AddWorktreeAsync(folder) : folder;
-        var session = new SessionViewModel(this, workFolder) { StartsInPlace = true, InitialTitle = title, WorkItem = workItem };
+        var session = new SessionViewModel(this, workFolder, backend) { StartsInPlace = true, InitialTitle = title, WorkItem = workItem };
 
         if (!string.IsNullOrEmpty(model))
         {

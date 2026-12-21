@@ -3,15 +3,13 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nomad.App.Infrastructure;
-using Nomad.Core.Agents;
 using Nomad.Core.Git;
 using Nomad.Core.Settings;
 
 namespace Nomad.App.ViewModels;
 
 /// <summary>
-/// The pull requests and issues page: the open ones of every recent project, grouped by repository, each with buttons that
-/// start a session on it in the background (the page stays open), on the model picked in its header.
+/// Open pull requests and issues grouped by repository, with individual actions and one session for a selection of issues.
 /// </summary>
 public sealed partial class WorkPageViewModel : ObservableObject
 {
@@ -26,6 +24,8 @@ public sealed partial class WorkPageViewModel : ObservableObject
     public WorkPageViewModel(MainViewModel main)
     {
         _main = main;
+        Agents = new WorkAgentsViewModel(main);
+        Parallelism = Math.Max(1, main.Settings.IssueParallelism).ToString();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         _timer.Tick += (_, _) => _ = LoadAsync(refresh: false);
         SortIndex = Enum.IsDefined(main.Settings.WorkPageSortOrder) ? (int)main.Settings.WorkPageSortOrder : 0;
@@ -99,7 +99,7 @@ public sealed partial class WorkPageViewModel : ObservableObject
     /// </summary>
     public void Show()
     {
-        RebuildModels();
+        Agents.Refresh();
         Relink();
         _ = LoadAsync(refresh: false);
         _timer.Start();
@@ -140,6 +140,7 @@ public sealed partial class WorkPageViewModel : ObservableObject
         if (lookups.Count == 0) Apply();
 
         IsLoading = false;
+        SyncSelection();
         IsLoaded = true;
     }
 
@@ -173,6 +174,7 @@ public sealed partial class WorkPageViewModel : ObservableObject
         var pinned = repos.Where(IsPinned).OrderBy(r => Name(r), StringComparer.OrdinalIgnoreCase);
         var wanted = pinned.Concat(repos.Where(r => !IsPinned(r) && !r.IsEmpty)).Select(GroupFor).ToList();
         MainViewModel.SyncList(Groups, wanted);
+        RestoreChecks();
         Relink();
 
         var quiet = repos.Where(r => r.IsEmpty && !IsPinned(r)).Select(Name).ToList();
@@ -237,6 +239,8 @@ public sealed partial class WorkPageViewModel : ObservableObject
                 Assignees = [new("octocat", "https://github.com/octocat.png?size=48")],
             },
             Issue(37, "Export the report as CSV", "ann", 200, ["enhancement"]),
+            Issue(36, "Restore the last active tab on startup", "lee", 32, ["bug"]),
+            Issue(31, "Keyboard focus escapes the search dialog", "ann", 48, ["bug", "ui"]),
         ]);
     }
 
@@ -267,107 +271,6 @@ public sealed partial class WorkPageViewModel : ObservableObject
         _main.SaveSettings();
         Apply();
     }
-
-    #endregion
-
-    #region Model
-
-    /// <summary>
-    /// The default agent's model chips: Claude's four, Codex's first four, or the starred OpenCode models.
-    /// </summary>
-    public ObservableCollection<MenuOption> Models { get; } = [];
-
-    /// <summary>
-    /// "Sessions start on Claude Code": which agent the chips belong to.
-    /// </summary>
-    [ObservableProperty]
-    public partial string AgentText { get; set; } = "";
-
-    /// <summary>
-    /// The model a session starts with: the chip picked, else none (the agent's default).
-    /// </summary>
-    private string? SelectedModel => Models.FirstOrDefault(m => m.IsSelected)?.Id;
-
-    /// <summary>
-    /// A model chip was clicked: it is the one sessions start on from now on (remembered).
-    /// </summary>
-    [RelayCommand]
-    private void SelectModel(MenuOption option)
-    {
-        foreach (var m in Models)
-        {
-            m.IsSelected = ReferenceEquals(m, option);
-        }
-
-        _main.Settings.WorkPageModel = option.Id;
-        _main.SaveSettings();
-    }
-
-    /// <summary>
-    /// Fills the chips for the default agent, the saved pick selected (else the agent's default model). Codex and OpenCode
-    /// list their models from their servers: the chips follow once those are read.
-    /// </summary>
-    private void RebuildModels()
-    {
-        var backend = AgentBackends.Normalize(_main.Settings.DefaultBackend);
-        AgentText = $"Sessions start on {AgentBackends.Name(backend)}";
-        FillModels(backend);
-
-        var load = backend switch
-        {
-            AgentBackends.Codex when CodexCatalog.Models.Count == 0 => _main.LoadCodexCatalogAsync(),
-            AgentBackends.OpenCode when OpenCodeCatalog.Models.Count == 0 => _main.LoadOpenCodeCatalogAsync(),
-            _ => null,
-        };
-        load?.ContinueWith(_ => FillModels(backend), TaskScheduler.FromCurrentSynchronizationContext());
-    }
-
-    /// <summary>
-    /// The chips of <paramref name="backend"/>, the agent's default model added when none of them is it.
-    /// </summary>
-    private void FillModels(string backend)
-    {
-        var ids = ModelIds(backend);
-        var fallback = DefaultModel(backend);
-        if (!string.IsNullOrEmpty(fallback) && !ids.Any(id => Same(id, fallback))) ids.Add(fallback);
-
-        var saved = _main.Settings.WorkPageModel;
-        var selected = ids.FirstOrDefault(id => Same(id, saved)) ?? ids.FirstOrDefault(id => Same(id, fallback)) ?? ids.FirstOrDefault();
-        Models.Clear();
-        foreach (var id in ids)
-        {
-            Models.Add(new MenuOption(id, Catalog.ModelName(id)) { IsSelected = id == selected });
-        }
-    }
-
-    /// <summary>
-    /// The models the status row offers as chips for <paramref name="backend"/>.
-    /// </summary>
-    private List<string> ModelIds(string backend) => backend switch
-    {
-        AgentBackends.OpenCode => [.. _main.Settings.OpenCodeFavorites],
-        AgentBackends.Codex => [.. CodexCatalog.Models.Take(4).Select(m => m.Id)],
-        AgentBackends.Antigravity => [.. Catalog.AvailableAntigravityModels(_main.Settings.AntigravityModels).Select(m => m.Id)],
-        _ => [.. Catalog.Models.Select(m => m.Id)],
-    };
-
-    /// <summary>
-    /// The model a new session on <paramref name="backend"/> starts with.
-    /// </summary>
-    private string? DefaultModel(string backend) => backend switch
-    {
-        AgentBackends.OpenCode => _main.Settings.OpenCodeModel ?? OpenCodeCatalog.DefaultModel,
-        AgentBackends.Codex => _main.Settings.CodexModel ?? CodexCatalog.DefaultModel,
-        AgentBackends.Antigravity => _main.Settings.AntigravityModel ?? Nomad.Core.Antigravity.AntigravityBackend.DefaultModel,
-        _ => _main.DefaultModel,
-    };
-
-    /// <summary>
-    /// The same model; Claude's ids may carry a suffix ("[1m]") the chip's lacks.
-    /// </summary>
-    private static bool Same(string id, string? other) =>
-        other is not null && (string.Equals(id, other, StringComparison.OrdinalIgnoreCase)
-            || (other.StartsWith("claude-", StringComparison.OrdinalIgnoreCase) && other.StartsWith(id + "[", StringComparison.OrdinalIgnoreCase)));
 
     #endregion
 
@@ -461,7 +364,8 @@ public sealed partial class WorkPageViewModel : ObservableObject
         row.IsLaunching = true;
         try
         {
-            _started[row.Url] = await _main.StartBackgroundSessionAsync(group.Folder, prompt, title, SelectedModel, worktree, row.Item);
+            _started[row.Url] = await _main.StartBackgroundSessionAsync(group.Folder, prompt, title,
+                Agents.Harness.Id, Agents.Lead?.Id, worktree, row.Item);
         }
         catch (Exception ex)
         {

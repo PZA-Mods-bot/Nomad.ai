@@ -19,9 +19,24 @@ public partial class SessionView : UserControl
     private SessionViewModel? _vm;
     private bool _follow = true;
 
+    /// <summary>
+    /// Multi-answer questions have independent checkmarks. Leave single-answer choices to normal button handling.
+    /// </summary>
+    private static void OnOptionPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is not Control { DataContext: QuestionOption option } source) return;
+        if (e.GetCurrentPoint(source).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
+
+        var button = source as Button ?? source.FindAncestorOfType<Button>();
+        if (button?.FindAncestorOfType<ItemsControl>()?.DataContext is not QuestionEntry { MultiSelect: true } question) return;
+
+        Controls.CheckSweep<QuestionOption>.Begin(button, e, option, o => o.IsSelected, question.Pick);
+    }
+
     public SessionView()
     {
         InitializeComponent();
+        AddHandler(PointerPressedEvent, OnOptionPressed, RoutingStrategies.Tunnel);
         Whip.Cracked += scripted => _ = Vm?.CrackWhipAsync(scripted);
         AddHandler(Controls.ChatImage.PreviewRequestedEvent, (_, e) =>
         {

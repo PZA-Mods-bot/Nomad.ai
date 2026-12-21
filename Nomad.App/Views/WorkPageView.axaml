@@ -22,7 +22,6 @@
     </Style>
     <Style Selector="Border.workrow">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Padding" Value="8,9" />
       <Setter Property="Transitions">
         <Transitions>
@@ -156,7 +155,8 @@
     <!-- One pull request or issue: its icon and number, title (a click opens it on GitHub), who and when, labels; then its
          session's chip and the buttons. -->
     <DataTemplate x:Key="WorkRow" x:DataType="vm:WorkRowViewModel">
-      <Border Classes="workrow" Classes.selected="{Binding IsChecked}" c:Fold.IsOpen="{Binding IsShown}" IsEnabled="{Binding IsShown}">
+      <Border Classes="workrow" CornerRadius="{Binding RowCorners}" Classes.selected="{Binding IsChecked}"
+              c:Fold.IsOpen="{Binding IsShown}" IsEnabled="{Binding IsShown}">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
           <Panel Width="18" Margin="0,1,10,0" VerticalAlignment="Top">
             <c:Icon Size="14" Data="{StaticResource IconPullRequest}" Stroke="{DynamicResource GhOpenBrush}" IsVisible="{Binding IsReadyPullRequest}" />
@@ -172,7 +172,7 @@
                      FontSize="{DynamicResource UiFontSizeSmall}" MinWidth="36" Margin="0,1,8,0" VerticalAlignment="Top" />
           <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
             <Button Theme="{StaticResource LineButton}" Padding="0" Command="{Binding $parent[UserControl].((vm:WorkPageViewModel)DataContext).OpenInBrowserCommand}"
-                    CommandParameter="{Binding Url}" ToolTip.Tip="{Binding Url}" ToolTip.ShowDelay="700" HorizontalAlignment="Stretch">
+                    CommandParameter="{Binding Url}" ToolTip.Tip="{Binding Url}" ToolTip.ShowDelay="700" HorizontalAlignment="Left">
               <TextBlock Classes="title" Text="{Binding Title}" />
             </Button>
             <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="3">
@@ -276,23 +276,30 @@
     </DataTemplate>
   </UserControl.Resources>
 
-  <Grid RowDefinitions="*,Auto">
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding !EditingBatch}">
-    <StackPanel Margin="24,22,24,28" Spacing="18" MaxWidth="1020">
-
-      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="16">
+  <Grid RowDefinitions="Auto,*">
+      <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" RowSpacing="16" MaxWidth="1020"
+            Margin="24,22,24,16" IsEnabled="{Binding !EditingBatch}">
         <StackPanel Spacing="4">
           <TextBlock Text="Pull requests &amp; issues" FontWeight="SemiBold" FontSize="23" />
-          <TextBlock Text="Check issues in one repository to work on them together." Classes="muted" TextWrapping="Wrap" />
+          <TextBlock Text="Select issues or start a session with the oldest or newest unassigned bugs." Classes="muted"
+                     IsVisible="{Binding !HasSelection}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding SelectionText}" IsVisible="{Binding HasSelection}" Classes="muted" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding BatchMessage}" Classes="caption" TextWrapping="Wrap"
+                     IsVisible="{Binding BatchMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
-        <Button Grid.Column="1" VerticalAlignment="Center" Theme="{StaticResource IconButton}" Command="{Binding RefreshCommand}" ToolTip.Tip="Refresh from GitHub">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,0,8,0" VerticalAlignment="Center"
+                    c:Fold.IsOpen="{Binding HasSelection}" IsVisible="False">
+          <Button Theme="{StaticResource FlatButton}" Content="Clear" Command="{Binding ClearSelectionCommand}" />
+          <Button Theme="{StaticResource PrimaryButton}" Content="Set up session" Command="{Binding ToggleEditorCommand}" />
+        </StackPanel>
+        <Button Grid.Column="2" VerticalAlignment="Center" Theme="{StaticResource IconButton}" Command="{Binding RefreshCommand}" ToolTip.Tip="Refresh from GitHub">
           <Panel>
             <c:Ring Width="14" Height="14" StrokeWidth="1.5" IsSpinning="{Binding IsLoading}" IsVisible="{Binding IsLoading}"
                     TrackBrush="{DynamicResource RingTrackBrush}" SpinBrush="{DynamicResource TextMutedBrush}" />
             <c:Icon Data="{StaticResource IconUpdate}" IsVisible="{Binding !IsLoading}" />
           </Panel>
         </Button>
-        <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" ItemSpacing="12" LineSpacing="8">
+        <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" ItemSpacing="12" LineSpacing="8">
           <StackPanel Width="166" Spacing="5">
             <TextBlock Text="Harness" Classes="caption" />
             <ComboBox Classes="choice" ItemsSource="{Binding Agents.Harnesses}" SelectedItem="{Binding Agents.Harness, Mode=TwoWay}"
@@ -316,6 +323,8 @@
         </WrapPanel>
       </Grid>
 
+  <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding !EditingBatch}">
+    <StackPanel Margin="24,2,24,28" Spacing="18" MaxWidth="1020">
       <!-- Placeholder rows until the first repository answers, then a card per repository. -->
       <Panel>
       <c:Skeleton IsActive="{Binding ShowPlaceholder}" Rows="6" RowHeight="10" RowSpacing="16" Widths="0.5,0.8,0.7,0.5,0.75,0.6"
@@ -366,12 +375,14 @@
                     </MultiBinding>
                   </Border.IsVisible>
                 </Border>
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7" Margin="8,10,8,3" IsVisible="{Binding HasIssues}">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7" Margin="8,8,8,3" IsVisible="{Binding HasIssues}">
                   <c:Icon Size="14" Data="{StaticResource IconIssue}" Stroke="{DynamicResource GhOpenBrush}" />
                   <TextBlock Grid.Column="1" Text="Issues" Classes="caption" VerticalAlignment="Center" />
                   <Button Grid.Column="2" Theme="{StaticResource LineButton}" Content="Select unassigned bugs" Padding="0"
                           IsVisible="{Binding HasUnassignedBugs}" FontSize="{DynamicResource UiFontSizeSmall}"
                           Command="{Binding $parent[UserControl].((vm:WorkPageViewModel)DataContext).SelectBugsCommand}" CommandParameter="{Binding}" />
+                  <Button Grid.Column="3" Theme="{StaticResource SecondaryButton}" Content="New issue session" Margin="6,0,0,0"
+                          Command="{Binding $parent[UserControl].((vm:WorkPageViewModel)DataContext).ConfigureIssuesCommand}" CommandParameter="{Binding}" />
                 </Grid>
                 <ItemsControl ItemsSource="{Binding Issues}" ItemTemplate="{StaticResource WorkRow}" ContainerPrepared="OnContainerPrepared" />
               </StackPanel>
@@ -385,17 +396,7 @@
                  TextWrapping="Wrap" Margin="8,0" />
     </StackPanel>
   </ScrollViewer>
-  <Border Grid.Row="1" Background="{DynamicResource BgRaisedBrush}" BorderBrush="{DynamicResource BorderBrush}" IsEnabled="{Binding !EditingBatch}"
-          BorderThickness="0,1,0,0" c:Fold.IsOpen="{Binding HasSelection}" IsVisible="False">
-    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" MaxWidth="1020" Margin="24,12">
-      <StackPanel VerticalAlignment="Center">
-        <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-        <TextBlock Text="{Binding BatchMessage}" Classes="caption" TextWrapping="Wrap" IsVisible="{Binding BatchMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      </StackPanel>
-      <Button Grid.Column="1" Theme="{StaticResource FlatButton}" Content="Clear" Command="{Binding ClearSelectionCommand}" />
-      <Button Grid.Column="2" Theme="{StaticResource PrimaryButton}" Content="Set up session" Command="{Binding ToggleEditorCommand}" />
-    </Grid>
-  </Border>
+
   <Panel Grid.RowSpan="2" Background="{DynamicResource BgOverlayBrush}" c:Crossfade.IsShown="{Binding EditingBatch}">
     <Border CornerRadius="16" Background="{DynamicResource BgSettingsBrush}" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1" Margin="16" Padding="22" MaxWidth="756" VerticalAlignment="Center" BoxShadow="0 14 48 0 #55000000">
@@ -405,12 +406,25 @@
             <StackPanel Spacing="5">
               <TextBlock Text="New issue session" FontSize="20" FontWeight="SemiBold" />
               <TextBlock Text="{Binding SelectionText}" Classes="muted" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding IssueNumbers}" FontFamily="{DynamicResource MonoFont}" TextWrapping="Wrap" />
             </StackPanel>
             <Button Grid.Column="1" Theme="{StaticResource IconButton}" Command="{Binding ToggleEditorCommand}" ToolTip.Tip="Back to issues">
               <c:Icon Data="{StaticResource IconClose}" />
             </Button>
           </Grid>
+          <StackPanel Spacing="8">
+            <WrapPanel ItemSpacing="12" LineSpacing="6" IsVisible="{Binding !HasSelection}">
+              <TextBlock Text="Open, unassigned bugs" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <ComboBox Classes="choice" Width="158" ItemsSource="{Binding BugOrders}" SelectedIndex="{Binding BugOrder, Mode=TwoWay}"
+                        AutomationProperties.Name="Creation order" />
+              <TextBlock Text="Up to" Classes="muted" VerticalAlignment="Center" />
+              <Border Background="{DynamicResource BgInputBrush}" CornerRadius="7" Padding="10,6" Width="78">
+                <TextBox Theme="{StaticResource BareTextBox}" Text="{Binding BugCount, Mode=TwoWay}" AutomationProperties.Name="Bug count" />
+              </Border>
+            </WrapPanel>
+            <ScrollViewer MaxHeight="76" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <TextBlock Text="{Binding IssueNumbers}" FontFamily="{DynamicResource MonoFont}" TextWrapping="Wrap" />
+            </ScrollViewer>
+          </StackPanel>
           <WrapPanel ItemSpacing="10" LineSpacing="8">
             <StackPanel Width="156" Spacing="6">
               <TextBlock Classes="caption" Text="Harness" />
@@ -450,7 +464,8 @@
           </StackPanel>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <TextBlock Text="{Binding BatchMessage}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <Button Grid.Column="1" Content="Start one session" Theme="{StaticResource PrimaryButton}" Command="{Binding StartBatchCommand}" />
+            <Button Grid.Column="1" Content="Start one session" Theme="{StaticResource PrimaryButton}" Command="{Binding StartBatchCommand}"
+                    IsEnabled="{Binding ReadyToLaunch}" />
           </Grid>
         </StackPanel>
       </ScrollViewer>

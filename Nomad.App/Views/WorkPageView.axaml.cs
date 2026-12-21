@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Nomad.App.ViewModels;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Nomad.App.Controls;
@@ -36,7 +39,26 @@ public partial class WorkPageView : UserControl
     /// </summary>
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is ViewModels.WorkPageViewModel page) page.CtrlClick = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (DataContext is not WorkPageViewModel page) return;
+
+        page.CtrlClick = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (page.EditingBatch || e.Source is not Visual source || e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
+            return;
+
+        var button = source as Button ?? source.FindAncestorOfType<Button>();
+        if (button is not null && !button.Classes.Contains("issuecheck")) return;
+
+        var border = source.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("workrow"));
+        if (border?.DataContext is not WorkRowViewModel { IsIssue: true, IsLeaving: false } row) return;
+
+        if (button is not null)
+        {
+            CheckSweep<WorkRowViewModel>.Begin(button, e, row, r => r.IsChecked, page.ToggleIssueCommand.Execute);
+            return;
+        }
+
+        e.Handled = true;
+        page.ToggleIssueCommand.Execute(row);
     }
 
     /// <summary>

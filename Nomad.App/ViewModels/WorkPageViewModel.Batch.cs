@@ -24,21 +24,26 @@ public sealed partial class WorkPageViewModel
     public WorkAgentsViewModel Agents { get; }
 
     /// <summary>
-    /// Whether to reveal the batch action bar.
+    /// Whether the header offers actions for manually checked issues.
     /// </summary>
     public bool HasSelection => _checked.Count > 0;
 
     /// <summary>
     /// Scope of the pending session.
     /// </summary>
-    public string SelectionText => _checked.Count == 1
-        ? $"1 issue selected  ·  {_repository}"
-        : $"{_checked.Count} issues selected  ·  {_repository}";
+    public string SelectionText => _checked.Count switch
+    {
+        0 => _repository,
+        1 => $"1 issue selected  ·  {_repository}",
+        _ => $"{_checked.Count} issues selected  ·  {_repository}"
+    };
 
     /// <summary>
     /// A preview of the links that will be included in the prompt.
     /// </summary>
-    public string IssueNumbers => string.Join("   ", SelectedRows().OrderBy(r => r.Item.Number).Select(r => r.NumberText));
+    public string IssueNumbers => HasSelection
+        ? string.Join("   ", SelectedRows().OrderBy(r => r.Item.Number).Select(r => r.NumberText))
+        : BugPreview;
 
     /// <summary>
     /// The repository matching the selection, even after a refresh rebuilt its card.
@@ -107,7 +112,11 @@ public sealed partial class WorkPageViewModel
     /// </summary>
     private void RestoreChecks()
     {
-        foreach (var row in Groups.SelectMany(g => g.Issues)) row.IsChecked = _checked.Contains(row.Url);
+        foreach (var group in Groups)
+        {
+            foreach (var row in group.Issues) row.IsChecked = !row.IsLeaving && _checked.Contains(row.Url);
+            group.JoinSelection();
+        }
     }
 
     /// <summary>
@@ -146,6 +155,127 @@ public sealed partial class WorkPageViewModel
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectionText));
         OnPropertyChanged(nameof(IssueNumbers));
+    }
+
+    #endregion
+
+    #region Automatic selection
+
+    /// <summary>
+    /// Cancel obsolete previews when typing, changing direction or leaving the editor.
+    /// </summary>
+    private CancellationTokenSource? _lookup;
+
+    /// <summary>
+    /// Snapshot in creation order, including issues outside the dashboard's first page.
+    /// </summary>
+    private List<WorkItem> _bugs = [];
+
+    /// <summary>
+    /// Direction of the GitHub creation date query.
+    /// </summary>
+    public string[] BugOrders { get; } = ["Oldest first", "Newest first"];
+
+    /// <summary>
+    /// Index into the order choices.
+    /// </summary>
+    [ObservableProperty]
+    public partial int BugOrder { get; set; }
+
+    /// <summary>
+    /// Maximum number of issues, independent of the worker limit.
+    /// </summary>
+    [ObservableProperty]
+    public partial string BugCount { get; set; } = "10";
+
+    /// <summary>
+    /// Matching numbers or the reason no automatic session is ready.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IssueNumbers), nameof(ReadyToLaunch))]
+    public partial string BugPreview { get; private set; } = "";
+
+    /// <summary>
+    /// Automatic sessions launch only after resolving a nonempty preview.
+    /// </summary>
+    public bool ReadyToLaunch => HasSelection || _bugs.Count > 0;
+
+    /// <summary>
+    /// Open the repository's editor even without checked rows.
+    /// </summary>
+    [RelayCommand]
+    private void ConfigureIssues(WorkGroupViewModel group)
+    {
+        if (!SelectProject(group)) return;
+
+        OnPropertyChanged(nameof(SelectionText));
+        ToggleEditor();
+    }
+
+    /// <summary>
+    /// Refresh the preview when the requested size changes.
+    /// </summary>
+    partial void OnBugCountChanged(string value) => RefreshBugs();
+
+    /// <summary>
+    /// Refresh the preview when the requested order changes.
+    /// </summary>
+    partial void OnBugOrderChanged(int value) => RefreshBugs();
+
+    /// <summary>
+    /// Discard pending requests on dismissal and fetch a fresh snapshot on entry.
+    /// </summary>
+    partial void OnEditingBatchChanged(bool value) => RefreshBugs();
+
+    /// <summary>
+    /// Clear stale candidates immediately so a click cannot start a session with the previous selection.
+    /// </summary>
+    private void RefreshBugs()
+    {
+        _lookup?.Cancel();
+        _lookup?.Dispose();
+        _lookup = null;
+        _bugs = [];
+        OnPropertyChanged(nameof(ReadyToLaunch));
+        if (HasSelection || !EditingBatch || Project is not { } project) return;
+
+        if (!int.TryParse(BugCount, out var count) || count < 1)
+        {
+            BugPreview = "Enter a positive whole number.";
+            return;
+        }
+
+        BugPreview = "Finding unassigned bugs…";
+        _lookup = new();
+        _ = PreviewBugsAsync(project, count, BugOrder == 1, _lookup.Token);
+    }
+
+    /// <summary>
+    /// Debounce typing and publish only the current request, even if an earlier gh process finishes later.
+    /// </summary>
+    private async Task PreviewBugsAsync(WorkGroupViewModel project, int count, bool newest, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(220, token);
+            var matches = _main.Dev.WorkSample && project.NameWithOwner == "sample/Demo.App"
+                ? project.Issues.Where(r => r.IsUnassignedBug).Select(r => r.Item).OrderBy(i => newest ? -i.Number : i.Number).Take(count).ToList()
+                : await GitHubWork.UnassignedBugsAsync(project.Folder, project.NameWithOwner, newest, count, token);
+            if (token.IsCancellationRequested) return;
+
+            _bugs = matches;
+            BugPreview = matches.Count == 0
+                ? "No open, unassigned bugs found."
+                : $"{matches.Count} of {count}  ·  " + string.Join("   ", matches.Select(i => $"#{i.Number}"));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Superseded by another preview.
+        }
+        catch (Exception)
+        {
+            if (!token.IsCancellationRequested) BugPreview = "Could not load bugs. Check GitHub access and reopen setup.";
+        }
     }
 
     #endregion
@@ -234,14 +364,14 @@ public sealed partial class WorkPageViewModel
     [RelayCommand]
     private async Task StartBatchAsync()
     {
-        var rows = SelectedRows().ToList();
+        var rows = HasSelection ? SelectedRows().Select(r => r.Item).OrderBy(i => i.Number).ToList() : _bugs;
         if (!CanStart(rows, out var limit) || Project is not { } project) return;
 
         try
         {
             var worker = $"{Agents.Harness.Name} ({Agents.Worker!.Id})";
-            var prompt = IssueBatch.Compose(_repository, rows.Select(row => row.Item), worker, limit, Instructions);
-            var title = $"{project.Name} · {string.Join(", ", rows.Take(5).Select(r => r.NumberText))}";
+            var prompt = IssueBatch.Compose(_repository, rows, worker, limit, Instructions, preserveOrder: true);
+            var title = $"{project.Name} · {string.Join(", ", rows.Take(5).Select(r => $"#{r.Number}"))}";
             if (rows.Count > 5) title += $" +{rows.Count - 5}";
 
             _main.Settings.IssueParallelism = limit;
@@ -262,10 +392,10 @@ public sealed partial class WorkPageViewModel
     /// <summary>
     /// Validate the checkout and all choices before sending a prompt.
     /// </summary>
-    private bool CanStart(List<WorkRowViewModel> rows, out int limit)
+    private bool CanStart(List<WorkItem> rows, out int limit)
     {
         limit = 0;
-        if (IsLoading || rows.Count == 0 || rows.Count != _checked.Count) BatchMessage = "Wait for the repository list to finish refreshing.";
+        if (IsLoading || rows.Count == 0 || (HasSelection && rows.Count != _checked.Count)) BatchMessage = "Wait for the repository list to finish refreshing.";
         else if (Agents.Lead is null || Agents.Worker is null) BatchMessage = "Choose both models before starting.";
         else if (!int.TryParse(Parallelism, out limit) || limit < 1) BatchMessage = "Enter a positive whole number for the worker limit.";
         else if (string.IsNullOrWhiteSpace(Instructions)) BatchMessage = "Enter session instructions.";

@@ -21,6 +21,12 @@ public sealed partial class WorkRowViewModel(WorkItem item) : ObservableObject
     public partial bool IsChecked { get; set; }
 
     /// <summary>
+    /// Only the outer edges of consecutive checked rows are rounded.
+    /// </summary>
+    [ObservableProperty]
+    public partial Avalonia.CornerRadius RowCorners { get; set; } = new(6);
+
+    /// <summary>
     /// What GitHub last said about it (a refresh replaces it).
     /// </summary>
     [ObservableProperty]
@@ -351,8 +357,23 @@ public sealed partial class WorkGroupViewModel(string nameWithOwner, string fold
     {
         Sync(PullRequests, Ordered(work.PullRequests, order));
         Sync(Issues, Ordered(work.Issues, order));
+        JoinSelection();
         Revision++;
         OnPropertyChanged(nameof(CountText));
+    }
+
+    /// <summary>
+    /// Recalculate shared edges in display order after selection, sorting or a delayed removal.
+    /// </summary>
+    internal void JoinSelection()
+    {
+        for (var i = 0; i < Issues.Count; i++)
+        {
+            var row = Issues[i];
+            var top = row.IsChecked && i > 0 && Issues[i - 1].IsChecked ? 0 : 6;
+            var bottom = row.IsChecked && i + 1 < Issues.Count && Issues[i + 1].IsChecked ? 0 : 6;
+            row.RowCorners = new(top, top, bottom, bottom);
+        }
     }
 
     /// <summary>

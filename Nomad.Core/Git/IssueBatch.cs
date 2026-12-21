@@ -9,7 +9,7 @@ public static class IssueBatch
     /// Editable starting point. The session adds the selected worker model, concurrency and issue links separately.
     /// </summary>
     public const string BugSweep = """
-        Pull the latest changes. Process the selected issues oldest first. Recheck that each is open, unassigned and a confirmed bug or parity regression.
+        Pull the latest changes. Process issues in the listed order. Recheck that each is open, unassigned and a confirmed bug or parity regression.
         Skip feature requests. Read the comments, verify possible duplicates and close only confirmed duplicates, linking the original.
 
         Assign eligible issues to me on GitHub. Give each worker its own worktree. Wait for all implementation work to finish before building or testing.
@@ -32,13 +32,14 @@ public static class IssueBatch
     /// <summary>
     /// Keep issue titles and bodies out of the instruction text. Only canonical issue links from this repository are allowed.
     /// </summary>
-    public static string Compose(string repository, IEnumerable<WorkItem> selection, string worker, int parallelism, string instructions)
+    public static string Compose(string repository, IEnumerable<WorkItem> selection, string worker, int parallelism, string instructions,
+        bool preserveOrder = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instructions);
         ArgumentException.ThrowIfNullOrWhiteSpace(worker);
         ArgumentOutOfRangeException.ThrowIfLessThan(parallelism, 1);
 
-        var issues = selection.OrderBy(i => i.Number).ToArray();
+        var issues = preserveOrder ? selection.ToArray() : selection.OrderBy(i => i.Number).ToArray();
         if (issues.Length == 0) throw new ArgumentException("Select at least one issue.");
 
         foreach (var issue in issues)

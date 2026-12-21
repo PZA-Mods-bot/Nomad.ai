@@ -8,6 +8,7 @@ Newest first: the newest heading is also the version of local builds (`Directory
 - Try the optional Chat layout in Settings → Appearance. It brings a wider prompt bar, a compact header with repository and branch details, and a single row of model and effort controls. Classic remains the default.
 - Star models for each harness to keep them in your preferred order. Chat also offers darker backgrounds, colorful sidebar icons, and separate colors for the accent and activity indicator.
 - Select multiple issues from one repository in Pull requests & issues and start a single session. Choose the harness and orchestrator, request an execution model and worker limit, and save instructions for one project or all projects. The harness handles delegation.
+- Click issue rows or drag across checkboxes to select or clear a group. Use New issue session to preview and work on the oldest or newest unassigned bugs, up to a limit you choose.
 - Desktop now renders Markdown in sent prompts, keeps the caret aligned around code fences, and collapses messages from other chats. Clicking outside the Chat prompt releases focus without clearing the draft.
 - The Windows tray menu now includes Check for Updates. Chat renames also work more reliably across desktop, the daemon, and agent backends.
 - Mobile restores grouped chats, agent logos, and background status. Markdown lists continue on Enter, and empty or clipped code blocks no longer crash the renderer.

@@ -73,6 +73,20 @@ public static class GitHubWork
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
 
     /// <summary>
+    /// Page in creation order independently of the shorter dashboard list. One assignee is enough to exclude a bug.
+    /// </summary>
+    private const string BugQuery = """
+        query($owner: String!, $name: String!, $direction: OrderDirection!, $cursor: String) {
+          repository(owner: $owner, name: $name) {
+            issues(first: 100, after: $cursor, states: OPEN, labels: ["bug"], orderBy: {field: CREATED_AT, direction: $direction}) {
+              nodes { number url assignees(first: 1) { totalCount } }
+              pageInfo { hasNextPage endCursor }
+            }
+          }
+        }
+        """;
+
+    /// <summary>
     /// The newest 50 open items of each kind, with comment totals and small assignee avatars.
     /// </summary>
     private const string WorkQuery = """
@@ -188,6 +202,41 @@ public static class GitHubWork
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Read until enough eligible issues are found or the last page is reached.
+    /// </summary>
+    public static async Task<List<WorkItem>> UnassignedBugsAsync(string folder, string repository, bool newest, int count, CancellationToken token)
+    {
+        var parts = repository.Split('/');
+        var direction = newest ? "DESC" : "ASC";
+        var bugs = new List<WorkItem>();
+        var seen = new HashSet<int>();
+        string? cursor = null;
+        do
+        {
+            token.ThrowIfCancellationRequested();
+            List<string> args = ["api", "graphql", "-f", $"query={BugQuery}", "-f", $"owner={parts[0]}", "-f", $"name={parts[1]}",
+                "-f", $"direction={direction}"];
+            if (cursor is not null) args.AddRange(["-f", $"cursor={cursor}"]);
+
+            var json = await Gh(folder, args.ToArray()) ?? throw new InvalidOperationException("GitHub could not load bugs.");
+            using var doc = JsonDocument.Parse(json);
+            var repo = doc.RootElement.GetProperty("data").GetProperty("repository");
+            foreach (var node in Nodes(repo, "issues"))
+            {
+                if (node.GetProperty("assignees").GetProperty("totalCount").GetInt32() != 0 || !seen.Add(Int(node, "number"))) continue;
+
+                bugs.Add(ParseItem(node, WorkKind.Issue));
+                if (bugs.Count == count) return bugs;
+            }
+
+            var info = repo.GetProperty("issues").GetProperty("pageInfo");
+            cursor = info.GetProperty("hasNextPage").GetBoolean() ? info.GetProperty("endCursor").GetString() : null;
+        } while (cursor is not null);
+
+        return bugs;
     }
 
     /// <summary>

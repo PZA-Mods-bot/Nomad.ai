@@ -579,22 +579,6 @@
       <Setter Property="RenderTransform" Value="scale(1)" />
     </Style>
 
-    <Style Selector="c|SessionLayout.chat.new">
-      <Setter Property="SpacerWeight" Value="1" />
-    </Style>
-    <Style Selector="c|SessionLayout.chat ScrollViewer#Dashboard">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="ScrollViewer#Dashboard">
-      <Setter Property="IsVisible" Value="{Binding IsNew}" />
-    </Style>
-    <Style Selector="TextBlock#Greeting">
-      <Setter Property="FontSize" Value="28" />
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="c|SessionLayout.chat.new TextBlock#Greeting">
-      <Setter Property="c:Fold.IsOpen" Value="True" />
-    </Style>
     <Style Selector="StackPanel#ComposeArea, Grid#StatusRow">
       <Setter Property="MaxWidth" Value="{DynamicResource ColumnMaxWidth}" />
     </Style>
@@ -713,9 +697,6 @@
     <Style Selector="c|SessionLayout.chat.mini TextBlock#InlineModel,
                      c|SessionLayout.chat.mini TextBlock#FolderLabel, c|SessionLayout.chat.small StackPanel.ahead TextBlock">
       <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="c|SessionLayout.chat.mini TextBlock#Greeting">
-      <Setter Property="FontSize" Value="21" />
     </Style>
     <Style Selector="c|SessionLayout.chat Button#SendButton">
       <Setter Property="CornerRadius" Value="16" />
@@ -1491,12 +1472,7 @@
   </UserControl.DataTemplates>
 
   <!-- ================================================================ layout -->
-  <c:SessionLayout ChatStyle="{DynamicResource ChatStyle}" Classes.new="{Binding IsNew}">
-    <c:SessionLayout.Transitions>
-      <Transitions>
-        <DoubleTransition Property="SpacerWeight" Duration="0:0:0.22" Easing="CubicEaseOut" />
-      </Transitions>
-    </c:SessionLayout.Transitions>
+  <c:SessionLayout RowDefinitions="*,Auto,Auto,Auto" ChatStyle="{DynamicResource ChatStyle}" Classes.new="{Binding IsNew}">
 
     <!-- Transcript -->
     <Panel Grid.Row="0">
@@ -1674,7 +1650,7 @@
       </Border>
 
       <!-- New session: quiet usage strip and compact project tiles. -->
-      <ScrollViewer Name="Dashboard" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <ScrollViewer IsVisible="{Binding IsNew}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="32,24" Spacing="14" MaxWidth="980">
           <Border Name="NewSessionUsage" c:Fold.IsOpen="{Binding ShowNewSessionUsage}" IsVisible="False" Background="Transparent">
             <StackPanel Spacing="6" Margin="0,0,0,18">
@@ -1918,8 +1894,6 @@
 
     <!-- Composer -->
     <StackPanel Name="ComposeArea" Grid.Row="2" Margin="32,0" IsVisible="{Binding ShowComposer}">
-      <TextBlock Name="Greeting" Text="Ready when you are." HorizontalAlignment="Center"
-                 FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,22" />
       <!-- Switching the model of a conversation that has history: asked first, since the cache does not carry over. -->
       <Border c:Fold.IsOpen="{Binding HasPendingModel}" IsVisible="False">
         <Border Background="{DynamicResource BgRaisedBrush}"
@@ -2038,13 +2012,13 @@
              VerticalOffset="-6"
              IsLightDismissEnabled="False"
              Focusable="False">
-        <Border Name="CommandMenu"
+        <Border Name="CommandMenu" c:MenuMotion.IsEnabled="True"
                 Background="{DynamicResource BgMenuBrush}"
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1"
                 CornerRadius="9"
                 Padding="5"
-                BoxShadow="0 8 24 0 #73000000">
+                ClipToBounds="True">
           <ScrollViewer Name="CommandScroller" MaxHeight="300" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{Binding CommandOptions}">
               <ItemsControl.ItemTemplate>
@@ -2518,7 +2492,7 @@
                          FontSize="{DynamicResource UiFontSize}" />
                 <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="-5,0,-5,4" />
                 <TextBlock Text="{Binding BranchMenuHeader}" Classes="menuheader" />
-                <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer MaxHeight="312" HorizontalScrollBarVisibility="Disabled">
                   <ItemsControl ItemsSource="{Binding MenuBranches}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:MenuOption">
@@ -2943,13 +2917,13 @@
     <!-- The whip (an easter egg, a setting, off by default): hangs in the left margin, over everything but takes the mouse
          only where it hangs. Dragged off its peg and cracked, it tells the agent to work faster. -->
     <c:Whip Name="Whip"
-            Grid.RowSpan="5"
+            Grid.RowSpan="4"
             ClipToBounds="True"
             IsShown="{Binding ShowWhip}"
             Foreground="{DynamicResource TextPrimaryBrush}" />
 
     <!-- A subagent's conversation (from the side panel), over the transcript and composer. Esc or ← goes back. -->
-    <Border Grid.RowSpan="5"
+    <Border Grid.RowSpan="4"
             Classes="subagent"
             Classes.open="{Binding HasOpenSubagent}"
             Background="{DynamicResource BgMainBrush}">
@@ -3049,7 +3023,7 @@
     </Border>
 
     <!-- Files dragged over the session: a dashed frame says they can be dropped anywhere on it. -->
-    <Panel Name="DropOverlay" Grid.RowSpan="5" IsHitTestVisible="False">
+    <Panel Name="DropOverlay" Grid.RowSpan="4" IsHitTestVisible="False">
       <Border Background="{DynamicResource BgMainBrush}" Opacity="0.94" CornerRadius="0,8,0,0" />
       <Rectangle Margin="14"
                  RadiusX="10" RadiusY="10"
@@ -3066,7 +3040,7 @@
 
     <!-- A sent document (Markdown or plain text), read natively inside Nomad. Esc or the back button closes it. -->
     <Border Name="DocumentPreview"
-            Grid.RowSpan="5"
+            Grid.RowSpan="4"
             Classes="docpreview"
             Background="{DynamicResource BgMainBrush}">
       <Border.Styles>
@@ -3129,7 +3103,7 @@
     </Border>
 
     <!-- An image, big: from a composer thumbnail or a sent prompt. A click or Esc closes it; ← → step through. -->
-    <Panel Name="ImagePreview" Grid.RowSpan="5" Background="Transparent" PointerPressed="OnImagePreviewPressed">
+    <Panel Name="ImagePreview" Grid.RowSpan="4" Background="Transparent" PointerPressed="OnImagePreviewPressed">
       <!-- The dimmed backdrop, its upper right corner rounded where it meets the title bar. -->
       <Border Background="#D90A0A0A" CornerRadius="0,8,0,0" />
       <StackPanel Classes="frame" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" Margin="48">

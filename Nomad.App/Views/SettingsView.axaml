@@ -602,7 +602,7 @@
               <Grid Classes="row" ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Margin="0,12,16,12">
                   <TextBlock Text="Interface style" Classes="rowlabel" />
-                  <TextBlock Text="Chat uses a dark workspace and a centered prompt for new sessions." Classes="rowhint" />
+                  <TextBlock Text="Chat uses a dark workspace with a rounded prompt bar and an inline model picker." Classes="rowhint" />
                 </StackPanel>
                 <Border Grid.Column="1" Classes="segments">
                   <StackPanel Orientation="Horizontal">
@@ -839,7 +839,7 @@
               </Grid>
               <Border Classes="rowline" />
 
-              <Grid Classes="row" ColumnDefinitions="*,Auto" c:Fold.IsOpen="{Binding ClassicStyle}" IsVisible="False">
+              <Grid Classes="row" ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">
                   <TextBlock Text="Usage on new sessions" Classes="rowlabel" />
                   <TextBlock Text="Show your chosen usage cards above recent projects."
@@ -851,7 +851,7 @@
                   </Border>
                 </Button>
               </Grid>
-              <Border Classes="rowline" IsVisible="{Binding ClassicStyle}" />
+              <Border Classes="rowline" />
 
               <Grid Classes="row" ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Margin="0,12">

@@ -36,7 +36,7 @@
     <Style Selector="c|Icon.panefill.on">
       <Setter Property="Opacity" Value="1" />
     </Style>
-    <!-- Resize grips (the sidebar's right edge, the side panel's left): a thin blue line fades in over the edge on
+    <!-- Resize grips (the sidebar's right edge, the side panel's left): a thin line fades in over the edge on
          hover and stays while dragging, as in the desktop app. -->
     <Style Selector="Border.resizegrip">
       <Setter Property="Width" Value="7" />
@@ -54,6 +54,9 @@
           <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="CubicEaseOut" />
         </Transitions>
       </Setter>
+    </Style>
+    <Style Selector="Border#SidebarGrip.chat > Border">
+      <Setter Property="Background" Value="#D6D6D6" />
     </Style>
     <Style Selector="Border.resizegrip:pointerover > Border, Border.resizegrip.dragging > Border">
       <Setter Property="Opacity" Value="1" />
@@ -1136,6 +1139,7 @@
            sidebar's border. -->
       <Border Grid.Column="0"
               Name="SidebarGrip"
+              Classes.chat="{DynamicResource ChatStyle}"
               Classes="resizegrip"
               Margin="0,0,-4,0"
               HorizontalAlignment="Right"

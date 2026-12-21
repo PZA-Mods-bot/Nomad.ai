@@ -185,7 +185,7 @@
                 Padding="{TemplateBinding Padding}"
                 MinWidth="{TemplateBinding MinWidth}"
                 MaxWidth="{TemplateBinding MaxWidth}"
-                BoxShadow="0 8 24 0 #73000000">
+                ClipToBounds="True">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <ItemsPresenter Name="PART_ItemsPresenter"
                             ItemsPanel="{TemplateBinding ItemsPanel}"

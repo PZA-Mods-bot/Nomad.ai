@@ -156,6 +156,8 @@ public sealed class TextCaret : Control
         var caret = _box!.CaretIndex + (preedit > 0 ? Math.Clamp(presenter.PreeditTextCursorPosition ?? preedit, 0, preedit) : 0);
         var index = Math.Clamp(caret, 0, (presenter.Text?.Length ?? 0) + preedit);
         var rect = presenter.TextLayout.HitTestTextPosition(index);
+        if (presenter is MarkdownPresenter markdown) rect = markdown.TrimFenceSpacing(index, rect);
+
         var x = Math.Floor(origin.X + rect.X) + Offset;
         var top = Math.Floor(origin.Y + rect.Y) + 0.5;
         var bottom = Math.Ceiling(origin.Y + rect.Bottom) - 0.5;

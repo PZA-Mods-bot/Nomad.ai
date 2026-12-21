@@ -94,6 +94,25 @@ public sealed class MarkdownPresenter : TextPresenter
     /// <summary>Where the fences that close a code block start, as of the last layout.</summary>
     public IReadOnlySet<int> ClosingFences => _closingFences;
 
+    /// <summary>
+    /// The caret covers the glyphs on a fence line, excluding the gap above an opening fence or below a closing one.
+    /// </summary>
+    public Rect TrimFenceSpacing(int index, Rect rect)
+    {
+        if (rect.Height < FontSize + FenceGap) return rect;
+
+        var layout = TextLayout;
+        var line = layout.GetLineIndexFromCharacterIndex(index, trailingEdge: false);
+        if (line < 0 || line >= layout.TextLines.Count) return rect;
+
+        foreach (var run in layout.TextLines[line].TextRuns)
+        {
+            if (run is FenceRun fence) return fence.GlyphBounds(rect);
+        }
+
+        return rect;
+    }
+
     /// <summary>The text layout is to be made again (the text, the selection, its width or a style changed).</summary>
     public event EventHandler? LayoutChanged;
 
@@ -488,6 +507,11 @@ public sealed class MarkdownPresenter : TextPresenter
         public override Size Size => _size;
 
         public override double Baseline => _shape.Baseline + _above;
+
+        /// <summary>
+        /// Keep the horizontal hit position and follow the same vertical offset as the drawn marker.
+        /// </summary>
+        public Rect GlyphBounds(Rect rect) => new(rect.X, rect.Y + _above, rect.Width, _shape.Height);
 
         public override void Draw(DrawingContext context, Point origin) =>
             _shape.Draw(context, new Point(origin.X, origin.Y + _above));

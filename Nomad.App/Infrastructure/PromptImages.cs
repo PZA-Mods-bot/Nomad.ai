@@ -112,8 +112,8 @@ public static class PromptImages
             return null; // Not an image Skia can read.
         }
 
-        // An animated GIF plays from its own bytes, whatever the attachment is re-encoded to below.
-        var gif = mediaType == "image/gif" ? data : null;
+        // An animated GIF or WebP plays from its own bytes, whatever the attachment is re-encoded to below.
+        var original = data;
         var size = bitmap.PixelSize;
         var longest = Math.Max(size.Width, size.Height);
         if (longest > MaxSide || data.Length > MaxOriginalBytes || mediaType == "image/bmp")
@@ -134,11 +134,7 @@ public static class PromptImages
             mediaType = "image/png";
         }
 
-        if (gif is not null)
-        {
-            AnimatedGifs.Register(bitmap, gif);
-        }
-
+        AnimatedImages.Register(bitmap, original);
         return Attachment.ForImage(new PromptImage(data, mediaType), bitmap, name);
     }
 

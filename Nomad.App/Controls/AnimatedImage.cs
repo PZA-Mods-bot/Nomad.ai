@@ -7,7 +7,7 @@ using Nomad.App.Infrastructure;
 namespace Nomad.App.Controls;
 
 /// <summary>
-/// An image that also plays animated GIFs (<see cref="AnimatedGifs"/>): sized and drawn as <see cref="Image"/> is, its still first
+/// An image that also plays animated GIFs and WebPs (<see cref="AnimatedImages"/>): sized and drawn as <see cref="Image"/> is, its still first
 /// frame at once, the animation once the frames are decoded, on the window's render frames and only while it is on screen.
 /// </summary>
 public sealed class AnimatedImage : Control
@@ -20,7 +20,7 @@ public sealed class AnimatedImage : Control
         Image.StretchDirectionProperty.AddOwner<AnimatedImage>();
 
     private readonly FrameLoop _loop;
-    private GifFrames? _gif;
+    private AnimationFrames? _gif;
     private TimeSpan? _start;
     private int _frame;
     private int _generation;
@@ -93,7 +93,7 @@ public sealed class AnimatedImage : Control
         _frame = 0;
         _start = null;
         _loop.Stop();
-        if (AnimatedGifs.FramesOf(still) is not { } decoding)
+        if (AnimatedImages.FramesOf(still) is not { } decoding)
         {
             return;
         }
@@ -131,7 +131,7 @@ public sealed class AnimatedImage : Control
         }
     }
 
-    /// <summary>Draws the source, or the GIF's current frame in its place (the frames have the still's size), as Image does.</summary>
+    /// <summary>Draws the source, or the animation's current frame in its place (the frames have the still's size), as Image does.</summary>
     public override void Render(DrawingContext context)
     {
         if (Source is not { } source || Bounds.Width <= 0 || Bounds.Height <= 0)

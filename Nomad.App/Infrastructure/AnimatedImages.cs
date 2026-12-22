@@ -7,32 +7,62 @@ using SkiaSharp;
 
 namespace Nomad.App.Infrastructure;
 
-/// <summary>A decoded animated GIF: its frames (at the shown image's size) and how long each stays up.</summary>
-internal sealed record GifFrames(IReadOnlyList<Bitmap> Frames, IReadOnlyList<TimeSpan> Durations, TimeSpan Total);
+/// <summary>A decoded animated GIF or WebP: its frames (at the shown image's size) and how long each stays up.</summary>
+internal sealed record AnimationFrames(IReadOnlyList<Bitmap> Frames, IReadOnlyList<TimeSpan> Durations, TimeSpan Total);
 
 /// <summary>
-/// The animated GIFs behind shown images: <see cref="Register"/> keeps a GIF's bytes beside the still image made from it (its first
-/// frame), and <see cref="FramesOf"/> decodes the frames once, off the UI thread, for every control that shows that image.
+/// The animated GIFs and WebPs behind shown images: <see cref="Register"/> keeps such an image's bytes beside the still made from it
+/// (its first frame), and <see cref="FramesOf"/> decodes the frames once, off the UI thread, for every control that shows that image.
 /// </summary>
-internal static class AnimatedGifs
+internal static class AnimatedImages
 {
-    /// <summary>Frames past this many bytes in all (width × height × 4 × frames) are not decoded: the GIF stays a still image.</summary>
+    /// <summary>Frames past this many bytes in all (width × height × 4 × frames) are not decoded: the image stays still.</summary>
     private const long MaxDecodedBytes = 256L * 1024 * 1024;
 
-    private static readonly ConditionalWeakTable<Bitmap, Lazy<Task<GifFrames?>>> Gifs = new();
+    private static readonly ConditionalWeakTable<Bitmap, Lazy<Task<AnimationFrames?>>> Gifs = new();
 
-    /// <summary>Remembers that <paramref name="still"/> shows the GIF <paramref name="data"/>; nothing is decoded yet.</summary>
+    /// <summary>
+    /// Remembers that <paramref name="still"/> shows <paramref name="data"/> when that is an animated GIF or WebP (it reads only the
+    /// header); any other image is left alone. Nothing is decoded yet.
+    /// </summary>
     public static void Register(Bitmap still, byte[] data)
     {
+        if (!IsAnimated(data))
+        {
+            return;
+        }
+
         var size = still.PixelSize;
-        Gifs.AddOrUpdate(still, new Lazy<Task<GifFrames?>>(() => Task.Run(() => Decode(data, size))));
+        Gifs.AddOrUpdate(still, new Lazy<Task<AnimationFrames?>>(() => Task.Run(() => Decode(data, size))));
     }
 
-    /// <summary>The frames of the GIF <paramref name="still"/> shows, or null when it is no animated GIF (or too large to animate).</summary>
-    public static Task<GifFrames?>? FramesOf(Bitmap? still) =>
+    /// <summary>The frames of the image <paramref name="still"/> shows, or null when it is not animated (or too large to animate).</summary>
+    public static Task<AnimationFrames?>? FramesOf(Bitmap? still) =>
         still is not null && Gifs.TryGetValue(still, out var frames) ? frames.Value : null;
 
-    private static GifFrames? Decode(byte[] data, PixelSize size)
+    /// <summary>A GIF or WebP (by its signature) with more than one frame.</summary>
+    private static bool IsAnimated(byte[] data)
+    {
+        var span = data.AsSpan();
+        var gif = span.StartsWith("GIF8"u8);
+        var webp = span.Length >= 12 && span.StartsWith("RIFF"u8) && span[8..12].SequenceEqual("WEBP"u8);
+        if (!gif && !webp)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var codec = SKCodec.Create(new MemoryStream(data));
+            return codec is { FrameCount: > 1 };
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ExternalException)
+        {
+            return false;
+        }
+    }
+
+    private static AnimationFrames? Decode(byte[] data, PixelSize size)
     {
         try
         {
@@ -80,7 +110,7 @@ internal static class AnimatedGifs
                     canvases[i] = canvas;
                     frames.Add(ToBitmap(canvas, shown));
 
-                    // As browsers do: a frame of 10 ms or less (often 0) stays up 100 ms.
+                    // As browsers do: a frame of 10 ms or less (often 0 in GIFs) stays up 100 ms.
                     durations.Add(TimeSpan.FromMilliseconds(infos[i].Duration <= 10 ? 100 : infos[i].Duration));
                 }
             }
@@ -92,7 +122,7 @@ internal static class AnimatedGifs
                 }
             }
 
-            return new GifFrames(frames, durations, TimeSpan.FromTicks(durations.Sum(d => d.Ticks)));
+            return new AnimationFrames(frames, durations, TimeSpan.FromTicks(durations.Sum(d => d.Ticks)));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or OutOfMemoryException or ExternalException)
         {

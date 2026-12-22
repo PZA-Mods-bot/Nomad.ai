@@ -306,11 +306,7 @@ public sealed class ChatImage : Border
         _bitmapShared = false;
         (_bytes, _extension, _loadedSource, _loadedDirectory) = (bytes, extension, source, directory);
         var roomKnown = _room.Source is not null;
-        if (string.Equals(extension, ".gif", StringComparison.OrdinalIgnoreCase) || bytes.AsSpan().StartsWith("GIF8"u8))
-        {
-            Infrastructure.AnimatedGifs.Register(bitmap, bytes);
-        }
-
+        Infrastructure.AnimatedImages.Register(bitmap, bytes); // plays an animated GIF or WebP
         _image.Source = bitmap;
         _room.Source = new Blank(bitmap.Size); // the size as decoded, should the header have told it otherwise
         RememberWebSize(source, bitmap.PixelSize);

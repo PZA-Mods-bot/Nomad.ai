@@ -46,7 +46,7 @@ public sealed class ChatImage : Border
     /// </summary>
     private static readonly Dictionary<string, PixelSize> WebSizes = [];
 
-    private readonly Image _image = new()
+    private readonly AnimatedImage _image = new()
     {
         Stretch = Stretch.Uniform,
         MaxHeight = MaxImageHeight,
@@ -306,6 +306,11 @@ public sealed class ChatImage : Border
         _bitmapShared = false;
         (_bytes, _extension, _loadedSource, _loadedDirectory) = (bytes, extension, source, directory);
         var roomKnown = _room.Source is not null;
+        if (string.Equals(extension, ".gif", StringComparison.OrdinalIgnoreCase) || bytes.AsSpan().StartsWith("GIF8"u8))
+        {
+            Infrastructure.AnimatedGifs.Register(bitmap, bytes);
+        }
+
         _image.Source = bitmap;
         _room.Source = new Blank(bitmap.Size); // the size as decoded, should the header have told it otherwise
         RememberWebSize(source, bitmap.PixelSize);

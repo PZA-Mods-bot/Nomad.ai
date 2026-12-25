@@ -519,6 +519,7 @@ public sealed partial class MainViewModel : ObservableObject
         new("Date", "Date"),
         new("Recent", "Hours, then days"),
         new("Folder", "Folder"),
+        new("Agent", "Agent"),
         new("None", "None"),
     ];
 
@@ -528,8 +529,23 @@ public sealed partial class MainViewModel : ObservableObject
         new("Date", "Date"),
         new("Recent", "Hours, then days"),
         new("Folder", "Folder"),
+        new("Agent", "Agent"),
         new("None", "None"),
     ];
+
+    /// <summary>Filter chips for the sidebar's agent filter bar ("All" plus each agent that has sessions).</summary>
+    public ObservableCollection<AgentFilterOption> AgentFilterOptions { get; } = [];
+
+    /// <summary>Active agent filter (an AgentBackends id), or null to show every agent.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAgentFilter))]
+    public partial string? AgentFilter { get; set; }
+
+    public bool HasAgentFilter => AgentFilter is not null;
+
+    /// <summary>Shown when sessions exist from more than one agent (or an agent filter is active).</summary>
+    [ObservableProperty]
+    public partial bool ShowAgentFilter { get; set; }
 
     /// <summary>Alive rows show their project on a second line.</summary>
     public bool ShowAliveProject
@@ -788,6 +804,34 @@ public sealed partial class MainViewModel : ObservableObject
         SaveSettings();
         UpdateGroupingOptions();
         ApplyFilter();
+    }
+
+    /// <summary>Sets the active agent filter (null, empty, or "all" clears it).</summary>
+    public void SetAgentFilter(string? backend)
+    {
+        var normalized = string.IsNullOrWhiteSpace(backend) || string.Equals(backend, "all", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : AgentBackends.Normalize(backend);
+        if (AgentFilter == normalized)
+        {
+            return;
+        }
+
+        AgentFilter = normalized;
+        ApplyFilter();
+    }
+
+    /// <summary>Toggles an agent filter chip: clicking the active agent clears the filter back to All.</summary>
+    public void ToggleAgentFilter(string? backend)
+    {
+        if (backend is null || string.Equals(AgentFilter, backend, StringComparison.Ordinal))
+        {
+            SetAgentFilter(null);
+        }
+        else
+        {
+            SetAgentFilter(backend);
+        }
     }
 
     private void UpdateGroupingOptions()
@@ -1195,6 +1239,13 @@ public sealed partial class MainViewModel : ObservableObject
     {
         NewSession();
         Current.SetFolder(folder);
+    }
+
+    /// <summary>An Alive agent group's +: the new-session page, with that agent picked.</summary>
+    public void NewSessionWithBackend(string backend)
+    {
+        NewSession();
+        Current.SetBackend(backend);
     }
 
     /// <summary>The default mode changed in the settings: the new-session page follows, unless a mode was picked there.</summary>
@@ -2162,11 +2213,18 @@ public sealed partial class MainViewModel : ObservableObject
         if (query.Length > 0)
         {
             items = _all.Where(s => s.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || (s.WorkingDirectory?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false));
+                || (s.WorkingDirectory?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
+                || s.BackendName.Contains(query, StringComparison.OrdinalIgnoreCase));
         }
 
         // Archived sessions stay hidden unless asked for, or searched for; an alive one always shows, under Alive.
         var list = items.Where(s => !s.IsArchived || s.IsAlive || Settings.ShowArchived || query.Length > 0).ToList();
+        UpdateAgentFilterOptions(list);
+        if (AgentFilter is { } agentFilter)
+        {
+            list = list.Where(s => AgentBackends.Normalize(s.Backend) == agentFilter).ToList();
+        }
+
         var alive = list.Where(s => s.IsAlive).ToList();
         foreach (var item in _all)
         {
@@ -2217,6 +2275,86 @@ public sealed partial class MainViewModel : ObservableObject
     // Reused across filters, so a heading that stays keeps its row in the list.
     private readonly Dictionary<string, SessionGroupHeader> _headers = new(StringComparer.Ordinal);
 
+    private readonly Dictionary<string, AgentFilterOption> _agentFilterCache = new(StringComparer.Ordinal);
+
+    private void UpdateAgentFilterOptions(IReadOnlyList<SessionListItemViewModel> visible)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var item in visible)
+        {
+            var id = AgentBackends.Normalize(item.Backend);
+            counts[id] = counts.GetValueOrDefault(id) + 1;
+        }
+
+        // Keep an active filter's chip visible even if the current search yields zero matches for it.
+        if (AgentFilter is { } active && !counts.ContainsKey(active))
+        {
+            counts[active] = 0;
+        }
+
+        ShowAgentFilter = counts.Count > 1 || AgentFilter is not null;
+        if (!ShowAgentFilter)
+        {
+            if (AgentFilterOptions.Count > 0)
+            {
+                AgentFilterOptions.Clear();
+            }
+
+            return;
+        }
+
+        var desired = new List<AgentFilterOption>(counts.Count + 1);
+        var allOption = GetFilterOption(null, "All");
+        allOption.Count = visible.Count;
+        allOption.IsSelected = AgentFilter is null;
+        desired.Add(allOption);
+
+        foreach (var backend in AgentBackends.All)
+        {
+            if (!counts.TryGetValue(backend.Id, out var count))
+            {
+                continue;
+            }
+
+            var option = GetFilterOption(backend.Id, backend.Name);
+            option.Count = count;
+            option.IsSelected = string.Equals(AgentFilter, backend.Id, StringComparison.Ordinal);
+            desired.Add(option);
+        }
+
+        for (var i = AgentFilterOptions.Count - 1; i >= 0; i--)
+        {
+            if (!desired.Contains(AgentFilterOptions[i]))
+            {
+                AgentFilterOptions.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < desired.Count; i++)
+        {
+            var current = AgentFilterOptions.IndexOf(desired[i]);
+            if (current < 0)
+            {
+                AgentFilterOptions.Insert(i, desired[i]);
+            }
+            else if (current != i)
+            {
+                AgentFilterOptions.Move(current, i);
+            }
+        }
+    }
+
+    private AgentFilterOption GetFilterOption(string? id, string name)
+    {
+        var key = id ?? "";
+        if (!_agentFilterCache.TryGetValue(key, out var option))
+        {
+            _agentFilterCache[key] = option = new AgentFilterOption(id, name);
+        }
+
+        return option;
+    }
+
     private SessionGroupHeader Header(string key, string title)
     {
         if (!_headers.TryGetValue(key, out var header))
@@ -2229,6 +2367,7 @@ public sealed partial class MainViewModel : ObservableObject
         header.CanPin = false;
         header.IsFolderPinned = false;
         header.Folder = null;
+        header.Backend = null;
         return header;
     }
 
@@ -2268,6 +2407,7 @@ public sealed partial class MainViewModel : ObservableObject
             Func<SessionListItemViewModel, string> key = grouping switch
             {
                 "Folder" => FolderGroup,
+                "Agent" => s => AgentBackends.Normalize(s.Backend),
                 "Recent" => s => RecentGroup(s.LastActivityUtc, DateTime.UtcNow),
                 _ => s => DateGroup(s.LastActivityUtc),
             };
@@ -2302,14 +2442,19 @@ public sealed partial class MainViewModel : ObservableObject
 
             foreach (var group in groups)
             {
-                var header = Header(prefix + grouping + ":" + group.Key, group.Key);
+                var title = grouping == "Agent" ? AgentBackends.Name(group.Key) : group.Key;
+                var header = Header(prefix + grouping + ":" + group.Key, title);
                 if (grouping == "Folder" && group.First().WorkingDirectory is { } folder && !IsScratch(folder))
                 {
                     header.Folder = GitInfo.WorktreeOwner(folder) ?? folder;
                     header.CanPin = true;
                 }
+                else if (grouping == "Agent")
+                {
+                    header.Backend = group.Key;
+                }
 
-                header.CanStartNew = alive && grouping == "Folder";
+                header.CanStartNew = alive && grouping is "Folder" or "Agent";
                 AddGroup(header, group.ToList());
             }
         }

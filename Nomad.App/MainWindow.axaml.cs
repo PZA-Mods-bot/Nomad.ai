@@ -981,6 +981,14 @@ public partial class MainWindow : Window
 
     private void OnShowAliveProjectClick(object? sender, RoutedEventArgs e) => _vm.ShowAliveProject = !_vm.ShowAliveProject;
 
+    private void OnAgentFilterClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: AgentFilterOption option })
+        {
+            _vm.ToggleAgentFilter(option.Id);
+        }
+    }
+
     private void OnGroupHeaderClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: SessionGroupHeader header })
@@ -993,7 +1001,14 @@ public partial class MainWindow : Window
     {
         if (sender is Control { DataContext: SessionGroupHeader header })
         {
-            _vm.NewSessionIn(header.Folder);
+            if (header.Backend is { } backend)
+            {
+                _vm.NewSessionWithBackend(backend);
+            }
+            else
+            {
+                _vm.NewSessionIn(header.Folder);
+            }
         }
     }
 
@@ -1612,6 +1627,9 @@ public partial class MainWindow : Window
                     case "width": page.TranscriptWidth = value; break;
                     case "theme": page.Theme = value; break;
                     case "colorTheme": page.SelectedColorTheme = page.ColorThemes.FirstOrDefault(c => c.Id == value) ?? page.SelectedColorTheme; break;
+                    case "grouping": _vm.SetGrouping(value); break;
+                    case "aliveGrouping": _vm.SetAliveGrouping(value); break;
+                    case "agentFilter": _vm.SetAgentFilter(value); break;
                 }
             }
 

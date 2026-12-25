@@ -904,6 +904,9 @@ public sealed partial class SessionViewModel : ObservableObject
         _ = Usage.RefreshAsync();
     }
 
+    /// <summary>Picks the agent for a new session (from an Alive agent group's + button).</summary>
+    public void SetBackend(string id) => SelectBackend(id);
+
     [RelayCommand]
     private void SelectBackend(string id)
     {
